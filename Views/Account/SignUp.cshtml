@@ -1,0 +1,35 @@
+@model SignUpViewModel
+@{
+    ViewData["Title"] = "Sign Up";
+    Layout = "_AuthLayout";
+}
+<form asp-action="SignUp" method="post" novalidate>
+    <div class="v2-field">
+        <label asp-for="Email" class="v2-label"></label>
+        <input asp-for="Email" class="v2-input" autocomplete="username" autofocus
+               placeholder="@("e.g. juandelacruz@iskolarngbayan.pup.edu.ph")" />
+        <span asp-validation-for="Email" class="v2-error"></span>
+    </div>
+
+    <div class="v2-field">
+        <label asp-for="Password" class="v2-label"></label>
+        <div class="v2-input-wrap">
+            <input asp-for="Password" class="v2-input" placeholder="Enter at least 8 characters" autocomplete="new-password" />
+            <button type="button" class="v2-eye" data-toggle-password="Password" aria-label="Show password"><partial name="_EyeIcon" /></button>
+        </div>
+        <span asp-validation-for="Password" class="v2-error"></span>
+    </div>
+
+    <div class="v2-field">
+        <label asp-for="ConfirmPassword" class="v2-label"></label>
+        <div class="v2-input-wrap">
+            <input asp-for="ConfirmPassword" class="v2-input" placeholder="Re-enter password" autocomplete="new-password" />
+            <button type="button" class="v2-eye" data-toggle-password="ConfirmPassword" aria-label="Show password"><partial name="_EyeIcon" /></button>
+        </div>
+        <span asp-validation-for="ConfirmPassword" class="v2-error"></span>
+    </div>
+
+    <p class="v2-row">Already have an account? <a class="v2-link" asp-action="Login">Log In</a></p>
+    <button type="submit" class="v2-btn v2-btn-spaced">Create Account</button>
+    <p class="v2-row"><a class="v2-link" asp-controller="Guest" asp-action="Index">Enter as Guest</a></p>
+</form>

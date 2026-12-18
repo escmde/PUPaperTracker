@@ -16,9 +16,9 @@ else
                     <tr>
                         <td>@m.MatchedTitle</td>
                         <td>@m.Source</td>
-                        <td class="@(m.TitleFlagged ? "text-danger fw-bold" : "")">@(m.TitlePercent)%</td>
-                        <td class="@(m.AbstractFlagged ? "text-danger fw-bold" : "")">@(m.AbstractPercent)%</td>
-                        <td class="@(m.PdfFlagged ? "text-danger fw-bold" : "")">@(m.PdfPercent)%</td>
+                        <td class="@(m.TitleFlagged ? "text-danger fw-bold" : "")">@(m.TitlePercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</td>
+                        <td class="@(m.AbstractFlagged ? "text-danger fw-bold" : "")">@(m.AbstractPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</td>
+                        <td class="@(m.PdfFlagged ? "text-danger fw-bold" : "")">@(m.PdfPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</td>
                     </tr>
                 }
             </tbody>

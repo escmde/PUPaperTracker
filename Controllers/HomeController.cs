@@ -11,7 +11,7 @@ public class HomeController : Controller
         {
             if (User.IsInRole("Admin")) return RedirectToAction("Index", "Admin");
             if (User.IsInRole("Faculty")) return RedirectToAction("Index", "Faculty");
-            return RedirectToAction("Index", "Student");
+            return RedirectToAction("Index", "Dashboard");   // V2 student dashboard
         }
         return View();
     }

@@ -8,20 +8,20 @@
         <tbody>
             <tr>
                 <td>Research title</td>
-                <td>@(Model.TitlePercent)%</td>
-                <td>@(limits.TitleThreshold)%</td>
+                <td>@(Model.TitlePercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</td>
+                <td>@(limits.TitleThreshold.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</td>
                 <td>@if (Model.FlagTitle) { <span class="badge bg-danger">Flagged</span> } else { <span class="badge bg-success">Within the limit</span> }</td>
             </tr>
             <tr>
                 <td>Abstract</td>
-                <td>@(Model.AbstractPercent)%</td>
-                <td>@(limits.AbstractThreshold)%</td>
+                <td>@(Model.AbstractPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</td>
+                <td>@(limits.AbstractThreshold.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</td>
                 <td>@if (Model.FlagAbstract) { <span class="badge bg-danger">Flagged</span> } else { <span class="badge bg-success">Within the limit</span> }</td>
             </tr>
             <tr>
                 <td>Full manuscript (PDF)</td>
-                <td>@(Model.PdfPercent)%</td>
-                <td>@(limits.PdfThreshold)%</td>
+                <td>@(Model.PdfPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</td>
+                <td>@(limits.PdfThreshold.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</td>
                 <td>@if (Model.FlagPdf) { <span class="badge bg-danger">Flagged</span> } else { <span class="badge bg-success">Within the limit</span> }</td>
             </tr>
         </tbody>

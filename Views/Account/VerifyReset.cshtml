@@ -1,0 +1,31 @@
+@model VerifyOtpViewModel
+@{
+    ViewData["Title"] = "Verify your webmail";
+    Layout = "_AuthLayout";
+    ViewData["BackUrl"] = Url.Action("ForgotPassword", "Account");
+    int waitSeconds = ViewBag.WaitSeconds is int w ? w : 0;
+}
+<div class="v2-center">
+    <h1 class="v2-title">Check your webmail inbox</h1>
+    <p class="v2-lead">We sent a 6-digit verification code to<br /><span class="v2-lead-email">@Model.Email</span></p>
+
+    <form asp-action="VerifyReset" method="post" novalidate data-otp-form>
+        <input type="hidden" asp-for="Email" />
+        <input type="hidden" asp-for="Code" value="" data-otp-target />
+        <div class="v2-otp" role="group" aria-label="6-digit verification code">
+            @for (var i = 1; i <= 6; i++)
+            {
+                <input class="v2-otp-box" type="text" inputmode="numeric" maxlength="1" aria-label="Digit @i"
+                       autocomplete="@(i == 1 ? "one-time-code" : "off")" />
+            }
+        </div>
+        <span asp-validation-for="Code" class="v2-error v2-error-center"></span>
+        <button type="submit" class="v2-btn">Verify Account</button>
+    </form>
+
+    <form asp-action="ResendResetCode" method="post" class="v2-inline-form">
+        <input type="hidden" name="email" value="@Model.Email" />
+        <p class="v2-row">Didn’t get the code? <button type="submit" class="v2-link-button" data-wait="@waitSeconds">Resend Code</button></p>
+    </form>
+    <p class="v2-row is-tight">Wrong webmail? <a class="v2-link" asp-action="ForgotPassword">Change webmail</a></p>
+</div>

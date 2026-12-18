@@ -1,33 +1,57 @@
 @model ArchiveViewModel
-@{ ViewData["Title"] = "Add Archive Paper"; }
-<h2>Add Paper to Archive</h2>
-<form asp-action="AddArchive" method="post" enctype="multipart/form-data" class="col-md-8"
-      onsubmit="return confirm('Are you sure you want to add this paper to the archive?');">
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-    <div class="mb-3">
-        <label asp-for="Title" class="form-label"></label>
-        <input asp-for="Title" class="form-control" />
-        <span asp-validation-for="Title" class="text-danger"></span>
-    </div>
-    <div class="mb-3">
-        <label asp-for="Authors" class="form-label"></label>
-        <input asp-for="Authors" class="form-control" />
-        <span asp-validation-for="Authors" class="text-danger"></span>
-    </div>
-    <div class="mb-3">
-        <label asp-for="Year" class="form-label"></label>
-        <input asp-for="Year" type="number" class="form-control" />
-        <span asp-validation-for="Year" class="text-danger"></span>
-    </div>
-    <div class="mb-3">
-        <label asp-for="Abstract" class="form-label"></label>
-        <textarea asp-for="Abstract" class="form-control" rows="4"></textarea>
-    </div>
-    <div class="mb-3">
-        <label asp-for="PdfFile" class="form-label"></label>
-        <input asp-for="PdfFile" type="file" accept=".pdf" class="form-control" />
-        <span asp-validation-for="PdfFile" class="text-danger"></span>
-    </div>
-    <button type="submit" class="btn btn-primary">Save to archive</button>
-    <a class="btn btn-outline-secondary" asp-action="Archives">Cancel</a>
-</form>
+@{
+    ViewData["Title"] = "Add Archive Paper";
+}
+<section class="v2-admin-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Historical archive</span>
+            <h1>Add Archive Paper</h1>
+            <p>Upload a finished capstone paper. It will be listed in the repository and used in future similarity checks.</p>
+        </div>
+        <div class="v2-action-row">
+            <a class="v2-secondary-action" asp-action="Archives">Back to archive</a>
+        </div>
+    </header>
+
+    <form asp-action="AddArchive" method="post" enctype="multipart/form-data" class="v2-form-panel"
+          onsubmit="return confirm('Are you sure you want to add this paper to the archive?');">
+        <div asp-validation-summary="ModelOnly" class="v2-validation" role="alert"></div>
+
+        <div class="v2-form-group">
+            <label asp-for="Title"></label>
+            <input asp-for="Title" class="v2-input" autocomplete="off" />
+            <span asp-validation-for="Title" class="v2-field-error"></span>
+        </div>
+
+        <div class="v2-form-group">
+            <label asp-for="Authors"></label>
+            <input asp-for="Authors" class="v2-input" autocomplete="off" />
+            <span asp-validation-for="Authors" class="v2-field-error"></span>
+        </div>
+
+        <div class="v2-form-grid">
+            <div class="v2-form-group">
+                <label asp-for="Year"></label>
+                <input asp-for="Year" type="number" class="v2-input" />
+                <span asp-validation-for="Year" class="v2-field-error"></span>
+            </div>
+            <div class="v2-form-group">
+                <label asp-for="PdfFile"></label>
+                <input asp-for="PdfFile" type="file" accept=".pdf" class="v2-input" style="padding:8px 10px;" />
+                <span asp-validation-for="PdfFile" class="v2-field-error"></span>
+            </div>
+        </div>
+
+        <div class="v2-form-group" style="margin-top:14px;">
+            <label asp-for="Abstract"></label>
+            <textarea asp-for="Abstract" class="v2-input" rows="4"></textarea>
+            <span asp-validation-for="Abstract" class="v2-field-error"></span>
+        </div>
+
+        <div class="v2-form-actions">
+            <button type="submit" class="v2-primary-action">Save to archive</button>
+            <a class="v2-secondary-action" asp-action="Archives">Cancel</a>
+        </div>
+    </form>
+</section>

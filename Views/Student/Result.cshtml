@@ -1,62 +1,279 @@
 @model Proposal
-@{ ViewData["Title"] = "Similarity Result"; }
-<h2>@Model.Title</h2>
-<p class="text-muted mb-1 mt-2">Authors: <partial name="_Authors" model="Model" /></p>
-<p class="mt-3"><partial name="_StatusBadge" model="Model.Status" /></p>
-
-<h5>Similarity checks</h5>
-<partial name="_SimilarityTable" model="Model" />
-
-<p>Adviser / Panelist: <strong>@Model.Faculty?.FullName</strong> &middot; response: <strong>@Model.AdviserStatus</strong></p>
-@if (Model.AdviserStatus == RequestStatus.Rejected)
-{
-    <div class="alert alert-warning">This adviser declined. Use <strong>Edit and resubmit</strong> below to choose another adviser / panelist.</div>
+@{
+    ViewData["Title"] = "Proposal Details";
+    var capacity = ViewBag.Capacity as GroupCapacityViewModel ?? new GroupCapacityViewModel();
+    var limits = ViewBag.Limits as AppSetting;
+    var canEdit = ViewBag.CanEdit == true;
+    var authors = Model.GetAuthors();
+    var matches = Model.Matches ?? new List<SimilarityMatch>();
+    var adviserName = Model.Faculty?.FullName ?? "Assigned course adviser";
+    var responseClass = Model.AdviserStatus == RequestStatus.Rejected ? "is-rejected"
+        : Model.AdviserStatus == RequestStatus.Accepted ? "is-accepted" : "";
+    var reviews = Model.Reviews ?? new List<ProposalReview>();
+    var versions = Model.Versions ?? new List<ProposalVersion>();
 }
+<section class="v2-proposal-details">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">@(Model.IsArchived ? "Archived proposal" : "Proposal details")</span>
+            <h1>@Model.Title</h1>
+            <p>
+                Course @(string.IsNullOrWhiteSpace(Model.CourseCode) ? "—" : Model.CourseCode)
+                &middot; Submitted @Model.SubmittedAt.ToString("MMM d, yyyy h:mm tt")
+                &middot; Version @Model.Version
+            </p>
+        </div>
+        <div class="v2-action-row">
+            @if (canEdit)
+            {
+                <a class="v2-primary-action" asp-action="Edit" asp-route-id="@Model.Id">
+                    @(Model.Status == ProposalStatus.Approved ? "Resubmit corrections" : "Edit and resubmit")
+                </a>
+            }
+            <a class="v2-secondary-action" asp-action="Index">Back to Proposals</a>
+        </div>
+    </header>
 
-@if (Model.Status == ProposalStatus.RevisionRequested)
-{
-    <div class="alert alert-warning">Your adviser asked for a revision. Edit your paper and resubmit it. You can do this until the title is approved.</div>
-}
+    <div class="v2-detail-grid">
+        <article class="v2-panel v2-detail-card">
+            <header class="v2-detail-head">
+                <div>
+                    <h2>@Model.Title</h2>
+                    <p>Research group: @string.Join(", ", authors.Select(a => a.FullName))</p>
+                </div>
+                <div class="v2-proposal-statuses">
+                    <span class="v2-status-pill">@Model.Status</span>
+                    @if (Model.IsArchived)
+                    {
+                        <span class="v2-badge is-approved">Archived</span>
+                    }
+                    @if (Model.HasUnresolvedComments)
+                    {
+                        <span class="v2-response-pill is-rejected">Comments open</span>
+                    }
+                </div>
+            </header>
 
-@if (Model.Status == ProposalStatus.Resubmitted)
-{
-    <div class="alert alert-info">Your revised proposal was checked again and sent back to your adviser for review.</div>
-}
+            <dl class="v2-detail-list">
+                <div>
+                    <dt>Abstract</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(Model.Abstract) ? "No abstract provided." : Model.Abstract)</dd>
+                </div>
+                <div>
+                    <dt>Members</dt>
+                    <dd>
+                        <ul class="v2-detail-members">
+                            @foreach (var author in authors)
+                            {
+                                <li>
+                                    <strong>@author.FullName</strong>
+                                    <span>@author.IdNumber@(author.Id == Model.StudentId ? " · Main author" : " · Co-author")</span>
+                                </li>
+                            }
+                        </ul>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Course code</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(Model.CourseCode) ? "—" : Model.CourseCode)</dd>
+                </div>
+                <div>
+                    <dt>Adviser / Panelist</dt>
+                    <dd>@adviserName <span class="v2-detail-inline-pill @responseClass">@Model.AdviserStatus</span></dd>
+                </div>
+                <div>
+                    <dt>Document</dt>
+                    <dd>
+                        @if (string.IsNullOrWhiteSpace(Model.FileName))
+                        {
+                            <span>No document attached</span>
+                        }
+                        else
+                        {
+                            <a class="v2-text-action" asp-controller="Document" asp-action="Download" asp-route-file="@Model.FileName" target="_blank" rel="noopener">Open my document &rarr;</a>
+                        }
+                    </dd>
+                </div>
+                @if (Model.ArchivedAt != null)
+                {
+                    <div>
+                        <dt>Archived</dt>
+                        <dd>@Model.ArchivedAt.Value.ToString("MMM d, yyyy h:mm tt")</dd>
+                    </div>
+                }
+                <div>
+                    <dt>Group capacity (@(string.IsNullOrWhiteSpace(Model.CourseCode) ? "all" : Model.CourseCode))</dt>
+                    <dd>
+                        @capacity.Count / @capacity.Limit proposals used · @capacity.Remaining slot@(capacity.Remaining == 1 ? "" : "s") remaining
+                        <small class="v2-detail-note">@capacity.Message</small>
+                    </dd>
+                </div>
+            </dl>
 
-@if (Model.CanBeRevised && Model.StudentId == User.GetUserId())
-{
-    <p><a class="btn btn-warning" asp-action="Edit" asp-route-id="@Model.Id">Edit and resubmit</a></p>
-}
+            <div class="v2-capacity-bar" role="img" aria-label="@capacity.Count of @capacity.Limit proposal slots used">
+                @for (var i = 0; i < capacity.Limit; i++)
+                {
+                    <span class="@(i < capacity.Count ? "is-used" : "")"></span>
+                }
+            </div>
 
-@if (Model.Status == ProposalStatus.Approved)
-{
-    <div class="alert alert-success">Approved: this title is final. It is now in the historical archive and the capstone repository.</div>
-}
+            @if (Model.Status == ProposalStatus.Approved && !Model.HasUnresolvedComments)
+            {
+                <div class="v2-detail-notice is-success">@ProposalGrouping.ApprovedProposalMessage</div>
+            }
+            @if (Model.Status == ProposalStatus.Approved && Model.HasUnresolvedComments)
+            {
+                <div class="v2-detail-notice is-warning">
+                    Your adviser approved this proposal but left comments. Resubmit the same proposal for re-evaluation by the same adviser.
+                </div>
+            }
+            @if (Model.Status == ProposalStatus.RevisionRequested)
+            {
+                <div class="v2-detail-notice is-warning">
+                    Your adviser requested a revision.
+                    @if (canEdit)
+                    {
+                        <span>Edit your paper and resubmit it.</span>
+                    }
+                    else
+                    {
+                        <span>This proposal can be resubmitted only when all proposals of your group are rejected.</span>
+                    }
+                </div>
+            }
+            @if (Model.Status == ProposalStatus.Resubmitted)
+            {
+                <div class="v2-detail-notice">Your corrected proposal was sent back to the same adviser for re-evaluation.</div>
+            }
 
-@if ((Model.Status == ProposalStatus.RevisionRequested || Model.Status == ProposalStatus.Approved)
-     && (!string.IsNullOrWhiteSpace(Model.FacultyComment) || !string.IsNullOrWhiteSpace(Model.ExaminationFinding)))
-{
-    <div class="alert alert-info">
-        @if (!string.IsNullOrWhiteSpace(Model.ExaminationFinding))
-        {
-            <div><strong>Finding after manual examination:</strong> @Model.ExaminationFinding</div>
-        }
-        @if (!string.IsNullOrWhiteSpace(Model.FacultyComment))
-        {
-            <div style="white-space: pre-line;"><strong>Adviser comment:</strong> @Model.FacultyComment</div>
-        }
+            @if (!string.IsNullOrWhiteSpace(Model.ExaminationFinding) || !string.IsNullOrWhiteSpace(Model.FacultyComment))
+            {
+                <section class="v2-detail-remarks">
+                    <h3>Adviser remarks</h3>
+                    @if (!string.IsNullOrWhiteSpace(Model.ExaminationFinding))
+                    {
+                        <p><strong>Finding after manual examination:</strong> @Model.ExaminationFinding</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.FacultyComment))
+                    {
+                        <p><strong>Comment:</strong> @Model.FacultyComment</p>
+                    }
+                </section>
+            }
+
+            @if (reviews.Count > 0)
+            {
+                <section class="v2-detail-remarks">
+                    <h3>Review history</h3>
+                    <ul class="v2-history-list">
+                        @foreach (var review in reviews.OrderByDescending(r => r.CreatedAt))
+                        {
+                            <li>
+                                <strong>@review.Decision</strong>
+                                <span>@review.CreatedAt.ToString("MMM d, yyyy h:mm tt") · Version @review.VersionNumber · @(review.Adviser?.FullName ?? "Adviser")</span>
+                                @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                {
+                                    <p>@review.Comment</p>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            @if (versions.Count > 0)
+            {
+                <section class="v2-detail-remarks">
+                    <h3>Previous versions</h3>
+                    <ul class="v2-history-list">
+                        @foreach (var version in versions.OrderByDescending(v => v.VersionNumber))
+                        {
+                            <li>
+                                <strong>Version @version.VersionNumber — @version.Title</strong>
+                                <span>Submitted @version.SubmittedAt.ToString("MMM d, yyyy h:mm tt") · Status: @version.Status</span>
+                                @if (!string.IsNullOrWhiteSpace(version.FacultyComment))
+                                {
+                                    <p>Adviser comment: @version.FacultyComment</p>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </article>
+
+        <article class="v2-panel v2-detail-card">
+            <h2>Similarity checks</h2>
+            <div class="v2-detail-table-wrap">
+                <table class="v2-detail-table">
+                    <thead>
+                        <tr><th>Check</th><th>Highest similarity</th><th>Maximum allowed</th><th>Result</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Research title</td>
+                            <td>@Model.TitlePercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                            <td>@(limits != null ? limits.TitleThreshold.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + "%" : "-")</td>
+                            <td><span class="v2-detail-result @(Model.FlagTitle ? "is-flagged" : "is-ok")">@(Model.FlagTitle ? "Flagged" : "Within the limit")</span></td>
+                        </tr>
+                        <tr>
+                            <td>Brief Summary</td>
+                            <td>@Model.AbstractPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                            <td>@(limits != null ? limits.AbstractThreshold.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + "%" : "-")</td>
+                            <td><span class="v2-detail-result @(Model.FlagAbstract ? "is-flagged" : "is-ok")">@(Model.FlagAbstract ? "Flagged" : "Within the limit")</span></td>
+                        </tr>
+                        <tr>
+                            <td>Full manuscript</td>
+                            <td>@Model.PdfPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                            <td>@(limits != null ? limits.PdfThreshold.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + "%" : "-")</td>
+                            <td><span class="v2-detail-result @(Model.FlagPdf ? "is-flagged" : "is-ok")">@(Model.FlagPdf ? "Flagged" : "Within the limit")</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.IsFlagged)
+            {
+                <div class="v2-detail-notice is-warning">
+                    Flagged for further evaluation and manual examination by your adviser / panelist.
+                </div>
+            }
+
+            <h2 class="v2-detail-subhead">Matched documents</h2>
+            @if (matches.Count == 0)
+            {
+                <p class="v2-detail-empty">No similar papers were found.</p>
+            }
+            else
+            {
+                <div class="v2-detail-table-wrap">
+                    <table class="v2-detail-table">
+                        <thead>
+                            <tr><th>Closest papers</th><th>Source</th><th>Title</th><th>Brief Summary</th><th>Manuscript</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var match in matches)
+                            {
+                                <tr>
+                                    <td>
+                                        @if (match.IsRepository && match.ArchivePaperId != null)
+                                        {
+                                            <a class="v2-text-action" asp-action="Details" asp-route-id="@match.ArchivePaperId">@match.MatchedTitle</a>
+                                        }
+                                        else
+                                        {
+                                            @match.MatchedTitle
+                                        }
+                                    </td>
+                                    <td>@match.Source</td>
+                                    <td class="@(match.TitleFlagged ? "is-flagged" : "")">@match.TitlePercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                                    <td class="@(match.AbstractFlagged ? "is-flagged" : "")">@match.AbstractPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                                    <td class="@(match.PdfFlagged ? "is-flagged" : "")">@match.PdfPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </article>
     </div>
-}
-
-<h5>Closest papers</h5>
-<partial name="_Matches" model="Model.Matches" />
-
-<a class="btn btn-outline-secondary" asp-action="Index">Back to portal</a>
-<a class="btn btn-outline-primary" href="~/uploads/@Model.FileName" target="_blank">Open my PDF</a>
-
-@if (TempData["ClearDraftKey"] is string draftKey)
-{
-    <script>
-        try { localStorage.removeItem('@(draftKey)'); } catch (e) { }
-    </script>
-}
+</section>

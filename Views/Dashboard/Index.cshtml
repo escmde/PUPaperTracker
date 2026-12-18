@@ -1,0 +1,33 @@
+@model User
+@{
+    ViewData["Title"] = "Home";
+    Layout = "_StudentLayout";
+    ViewData["StudentId"] = Model.IdNumber;   // shown in the account menu
+}
+<section class="v2-hero">
+    <h1>Welcome to <span>PUPaperTracker!</span></h1>
+    <p>Your centralized platform for paper checking, proposal submissions, and capstone documentation.</p>
+</section>
+
+<section class="v2-cards">
+    <article class="v2-dash-card">
+        <partial name="_DashIcon" model='@("checker")' />
+        <h2>Paper Checker</h2>
+        <p>Check your paper for similarities against archived papers.</p>
+        <a asp-controller="Student" asp-action="Checker">Open Checker &nbsp;&rarr;</a>
+    </article>
+
+    <article class="v2-dash-card">
+        <partial name="_DashIcon" model='@("proposals")' />
+        <h2>Proposals</h2>
+        <p>Track your proposal submissions.</p>
+        <a asp-controller="Student" asp-action="Index">View Proposals &nbsp;&rarr;</a>
+    </article>
+
+    <article class="v2-dash-card">
+        <partial name="_DashIcon" model='@("repository")' />
+        <h2>Capstone Repository</h2>
+        <p>Browse archived capstone documentation.</p>
+        <a asp-controller="Student" asp-action="Repository">Open Repository &nbsp;&rarr;</a>
+    </article>
+</section>

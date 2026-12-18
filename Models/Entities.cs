@@ -51,7 +51,26 @@ public class User
     // "Deleted" accounts sit in the Deleted users list until the admin restores or permanently removes them
     public bool IsDeleted { get; set; }
 
+    // V2: false for a student record that has not finished Sign Up (no password yet, webmail not confirmed by OTP).
+    // Defaults to true so accounts made by the admin and the seeded admin / faculty keep working as before.
+    public bool IsEmailVerified { get; set; } = true;
+
     public UserRole Role { get; set; }
+}
+
+// A course subject. The faculty member assigned to the course is the reviewer of its proposals.
+public class Course
+{
+    public int Id { get; set; }
+
+    [Required, StringLength(20)]
+    public string Code { get; set; } = "";
+
+    [Required, StringLength(150)]
+    public string Title { get; set; } = "";
+
+    public int FacultyId { get; set; }
+    public User? Faculty { get; set; }
 }
 
 public class Proposal
@@ -61,6 +80,12 @@ public class Proposal
     public string? Abstract { get; set; }
     public string FileName { get; set; } = "";
     public string ExtractedText { get; set; } = "";
+
+    // The course code this proposal is submitted for. The submission limit is per group AND course code.
+    public string CourseCode { get; set; } = "";
+
+    // False after the submission counter for this group and course code is reset
+    public bool CountsTowardLimit { get; set; } = true;
 
     // The title, the abstract and the full manuscript (PDF) are checked separately.
     // Each value is the highest similarity (0-100) found against any paper in the historical archive.
@@ -81,6 +106,16 @@ public class Proposal
     public bool IsDeleted { get; set; }
 
     public string? FacultyComment { get; set; }
+
+    // True when there is no open adviser comment. Resubmitting an approved proposal with an open comment
+    // starts the Re-evaluate flow until the adviser confirms that no further corrections are needed.
+    public bool CommentsResolved { get; set; } = true;
+
+    // Set when the proposal is first approved. The same record stays in Archived Proposals permanently.
+    public DateTime? ArchivedAt { get; set; }
+
+    // Current version of the proposal (increases on every resubmission)
+    public int Version { get; set; } = 1;
 
     // The adviser's conclusion after manually examining a flagged proposal (see ExaminationFindings)
     public string? ExaminationFinding { get; set; }
@@ -105,16 +140,73 @@ public class Proposal
     // The main author may edit and resubmit until an adviser approves the title
     public bool CanBeRevised =>
         Status == ProposalStatus.RevisionRequested
-        || ((Status == ProposalStatus.Passed || Status == ProposalStatus.Flagged) && AdviserStatus == RequestStatus.Rejected);
+        || ((Status == ProposalStatus.Passed || Status == ProposalStatus.Flagged) && AdviserStatus == RequestStatus.Rejected)
+        || (Status == ProposalStatus.Approved && HasUnresolvedComments);
+
+    // An approved proposal that still has an adviser comment may be resubmitted for re-evaluation
+    public bool CanResubmitAfterApproval => Status == ProposalStatus.Approved && HasUnresolvedComments;
+
+    // True when the adviser left a comment that the student has not yet addressed
+    public bool HasUnresolvedComments => !CommentsResolved && !string.IsNullOrWhiteSpace(FacultyComment);
+
+    public bool IsArchived => ArchivedAt != null;
 
     // The adviser / panelist chosen by the student when submitting
     public int FacultyId { get; set; }
     public User? Faculty { get; set; }
 
-    // Whether the chosen adviser accepted or rejected the advisership
-    public RequestStatus AdviserStatus { get; set; } = RequestStatus.Pending;
+    // Kept for compatibility. Proposals are routed to the course adviser and no accept/decline step is used.
+    public RequestStatus AdviserStatus { get; set; } = RequestStatus.Accepted;
 
     public List<SimilarityMatch> Matches { get; set; } = new();
+    public List<ProposalVersion> Versions { get; set; } = new();
+    public List<ProposalReview> Reviews { get; set; } = new();
+}
+
+// Snapshot of an older version of a proposal, kept when the student resubmits
+public class ProposalVersion
+{
+    public int Id { get; set; }
+    public int ProposalId { get; set; }
+    public Proposal? Proposal { get; set; }
+    public int VersionNumber { get; set; }
+    public string Title { get; set; } = "";
+    public string? Abstract { get; set; }
+    public string FileName { get; set; } = "";
+    public ProposalStatus Status { get; set; }
+    public string? FacultyComment { get; set; }
+    public string? ExaminationFinding { get; set; }
+    public DateTime SubmittedAt { get; set; }
+    public DateTime ArchivedAt { get; set; } = DateTime.Now;
+}
+
+// One adviser decision (approval or revision request) in the permanent review history
+public class ProposalReview
+{
+    public int Id { get; set; }
+    public int ProposalId { get; set; }
+    public Proposal? Proposal { get; set; }
+    public int AdviserId { get; set; }
+    public User? Adviser { get; set; }
+    public string Decision { get; set; } = "";   // "Approved" or "Revision requested"
+    public string? Comment { get; set; }
+    public string? Finding { get; set; }
+    public int VersionNumber { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+}
+
+// Adviser updates are recorded for every author who can access the proposal.
+public class ProposalNotification
+{
+    public int Id { get; set; }
+    public int RecipientUserId { get; set; }
+    public int ProposalId { get; set; }
+    public string ProposalTitle { get; set; } = "";
+    public string AdviserName { get; set; } = "";
+    public string UpdateText { get; set; } = "";
+    public string? Remarks { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public bool IsRead { get; set; }
 }
 
 // One row of the "closest papers" list shown after a proposal is checked
@@ -124,6 +216,12 @@ public class SimilarityMatch
     public int ProposalId { get; set; }
     public string MatchedTitle { get; set; } = "";
     public string Source { get; set; } = "";   // "Archive" or "Approved proposal"
+
+    // The actual archive record this match points to (stable record id, not just the title text)
+    public int? ArchivePaperId { get; set; }
+
+    // True when the linked archive record is a finished repository paper that can be opened
+    public bool IsRepository { get; set; }
 
     public double TitlePercent { get; set; }      // how close the titles are
     public double AbstractPercent { get; set; }   // how much of the abstract appears in the paper's abstract
@@ -149,11 +247,16 @@ public class ArchivePaper
     // (null for papers the admin uploaded)
     public int? ProposalId { get; set; }
 
+    // Final paper upload metadata: the student who submitted it and the research group it belongs to
+    public int? SubmittedById { get; set; }
+    public string? GroupSignature { get; set; }
+    public string? CourseCode { get; set; }
+
     // "Deleted" titles sit in the Deleted titles list until the admin restores or permanently removes them
     public bool IsDeleted { get; set; }
 }
 
-// Single-row table holding the maximum allowed similarity for each check (the admin can change them)
+// Single-row table holding the maximum allowed similarity for each check (fixed values in SimilarityLimits)
 public class AppSetting
 {
     public int Id { get; set; }

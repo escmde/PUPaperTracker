@@ -1,0 +1,114 @@
+@model ArchiveViewModel
+@{
+    ViewData["Title"] = "Upload a Finished Paper";
+    var me = User.Identity?.Name ?? "";
+    var userId = User.GetUserId();
+    var duplicateShown = Model.DuplicateWarningShown && Model.DuplicateMatches.Any();
+}
+<section class="sr-page" data-final-paper-page data-student-id="@userId"
+         data-search-url="@Url.Action("FindStudents", "Student")"
+         data-duplicate-url="@Url.Action("CheckFinalPaperDuplicate", "Student")">
+    <header class="sr-heading">
+        <div>
+            <h1>Upload a Finished Paper</h1>
+            <p>Add your final complete capstone paper to the public repository.</p>
+        </div>
+        <a asp-action="Repository">&larr; Back to Repository</a>
+    </header>
+
+    <form class="sr-card" asp-action="UploadFinishedPaper" method="post" enctype="multipart/form-data" data-final-paper-form>
+        <div asp-validation-summary="ModelOnly" class="sr-validation-summary" role="alert"></div>
+
+        <div class="sr-form-grid">
+            <section class="sr-section">
+                <h2>Final Paper Information</h2>
+                <div class="sr-field">
+                    <label asp-for="Title">Title <span aria-hidden="true">*</span></label>
+                    <input asp-for="Title" autocomplete="off" required placeholder="Enter the final paper title" data-duplicate-title />
+                    <span asp-validation-for="Title" class="sr-field-error"></span>
+                </div>
+                <div class="sr-field">
+                    <label asp-for="Authors">Authors <span aria-hidden="true">*</span></label>
+                    <input asp-for="Authors" autocomplete="off" required readonly value="@me" data-authors-display />
+                    <small>You are the main author. Add group members below to include them as co-authors.</small>
+                    <span asp-validation-for="Authors" class="sr-field-error"></span>
+                </div>
+                <div class="sr-field">
+                    <label asp-for="Year">Year <span aria-hidden="true">*</span></label>
+                    <input asp-for="Year" type="number" min="1990" max="2100" required />
+                    <span asp-validation-for="Year" class="sr-field-error"></span>
+                </div>
+                <div class="sr-field">
+                    <label asp-for="Abstract">Abstract <span aria-hidden="true">*</span></label>
+                    <textarea asp-for="Abstract" rows="6" required placeholder="Enter the paper abstract..." data-duplicate-abstract></textarea>
+                    <span asp-validation-for="Abstract" class="sr-field-error"></span>
+                </div>
+            </section>
+
+            <section class="sr-section">
+                <h2>Research Group</h2>
+                <div class="sr-field">
+                    <label for="sr-member-search">Members</label>
+                    <div class="sr-member-picker" data-member-picker>
+                        <input asp-for="CoAuthorIds" type="hidden" data-selected-member-ids />
+                        <div class="sr-member-entry">
+                            <input id="sr-member-search" type="search" autocomplete="off" placeholder="Search by name or student ID" data-member-search aria-controls="coAuthorSuggestions" />
+                            <button type="button" data-member-add disabled>+ Add</button>
+                            <div id="coAuthorSuggestions" class="sr-member-suggestions" data-member-suggestions role="listbox" hidden></div>
+                        </div>
+                        <div class="sr-selected-members" data-selected-members aria-live="polite">
+                            @foreach (var member in Model.SelectedMembers)
+                            {
+                                <div class="sr-member-chip" data-member-id="@member.IdNumber">
+                                    <span><strong>@member.FullName</strong><small>@member.IdNumber</small></span>
+                                    <button type="button" data-remove-member aria-label="Remove @member.FullName">×</button>
+                                </div>
+                            }
+                        </div>
+                        <p class="sr-member-feedback" data-member-feedback aria-live="polite"></p>
+                    </div>
+                    <small>Optional. Add up to four group members by student ID. This is the same member selector used for proposals.</small>
+                    <span asp-validation-for="CoAuthorIds" class="sr-field-error"></span>
+                </div>
+
+                <h2 style="margin-top:18px;">Final Paper (PDF)</h2>
+                <div class="sr-field">
+                    <label asp-for="PdfFile">PDF file <span aria-hidden="true">*</span></label>
+                    <input asp-for="PdfFile" type="file" accept=".pdf,application/pdf" required />
+                    <small>PDF only · up to 20 MB. Text-based PDFs work best for similarity checks.</small>
+                    <span asp-validation-for="PdfFile" class="sr-field-error"></span>
+                </div>
+            </section>
+        </div>
+
+        <div class="v2-duplicate-warning" data-duplicate-warning hidden="@(!duplicateShown)">
+            <h3>Possible duplicate paper found</h3>
+            <p>
+                The title or abstract is similar to existing repository records. You can still upload your paper.
+                Check the matched papers below to make sure this is not an accidental duplicate.
+            </p>
+            <ul class="v2-duplicate-list" data-duplicate-list>
+                @foreach (var match in Model.DuplicateMatches)
+                {
+                    <li>
+                        <strong>@match.Title</strong>
+                        <span>Title @match.TitlePercent.ToString("F0")% · Abstract @match.AbstractPercent.ToString("F0")%</span>
+                    </li>
+                }
+            </ul>
+            <label class="v2-duplicate-confirm">
+                <input type="checkbox" asp-for="DuplicateAcknowledged" data-duplicate-ack />
+                I reviewed the matched papers and still want to upload this paper.
+            </label>
+        </div>
+
+        <div class="sr-review-footer">
+            <a class="v2-secondary-action" asp-action="Repository">Cancel</a>
+            <button type="submit" class="sr-primary-button" data-final-upload-submit>Upload Paper</button>
+        </div>
+    </form>
+</section>
+
+@section Scripts {
+    <script src="~/js/final-paper.js" asp-append-version="true"></script>
+}

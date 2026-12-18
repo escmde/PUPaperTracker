@@ -1,0 +1,15 @@
+@model string
+@{
+    ViewData["Title"] = "Reset link sent";
+    Layout = "_AuthLayout";
+    ViewData["BackUrl"] = Url.Action("Login", "Account");
+}
+<div class="v2-center">
+    <h1 class="v2-title">Check your webmail inbox</h1>
+    <p class="v2-lead">We sent a password reset link to<br /><span class="v2-lead-email">@Model</span></p>
+    @if (ViewBag.DevNote == true)
+    {
+        <p class="v2-flash v2-flash-info">Development mode: the email could not be sent, so the reset link was printed in the terminal window that runs the app.</p>
+    }
+    <p class="v2-row"><a class="v2-link" asp-action="Login">Back to Log In</a></p>
+</div>

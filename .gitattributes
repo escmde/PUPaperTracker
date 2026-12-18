@@ -1,0 +1,6 @@
+* text=auto
+*.cs text eol=crlf
+*.cshtml text eol=crlf
+*.png binary
+*.jpg binary
+*.pdf binary

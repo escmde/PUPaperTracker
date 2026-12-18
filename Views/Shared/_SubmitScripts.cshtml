@@ -1,21 +1,45 @@
 @model string
 <script>
-    // Asks "Are you sure?", then locks the button so the proposal cannot be sent twice while it is being checked
-    function pupConfirmSubmit(form, message) {
-        if (!confirm(message)) return false;
-        var button = form.querySelector('button[type="submit"]');
-        if (button) {
-            button.disabled = true;
-            button.textContent = 'Checking, please wait...';
-        }
-        return true;
-    }
+    // Shows a styled confirmation box before the proposal is sent.
+    (function () {
+        var form = document.querySelector('form[data-confirm-message]');
+        var dialog = document.querySelector('[data-confirm-dialog]');
+        if (!form || !dialog) return;
+
+        var copy = dialog.querySelector('[data-confirm-copy]');
+        var cancel = dialog.querySelector('[data-confirm-cancel]');
+        var accept = dialog.querySelector('[data-confirm-accept]');
+        var confirmed = false;
+
+        form.addEventListener('submit', function (event) {
+            if (confirmed) return;
+            event.preventDefault();
+            if (!form.reportValidity()) return;
+            copy.textContent = form.getAttribute('data-confirm-message') || '';
+            dialog.showModal();
+        });
+
+        cancel.addEventListener('click', function () { dialog.close(); });
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) dialog.close();
+        });
+        accept.addEventListener('click', function () {
+            confirmed = true;
+            dialog.close();
+            var button = form.querySelector('[data-final-submit]') || form.querySelector('button[type="submit"]');
+            if (button) {
+                button.disabled = true;
+                button.textContent = 'Submitting, please wait...';
+            }
+            form.submit();
+        });
+    })();
 </script>
 <script>
     // Draft saving: keeps the typed fields in this browser (one draft per student and form)
     (function () {
         var key = '@(Model)';
-        var names = ['Title', 'Abstract', 'CoAuthorIds', 'FacultyId'];
+        var names = ['Title', 'Abstract', 'CoAuthorIds', 'CourseCode'];
         var saved = {};
         try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) { saved = {}; }
 
@@ -42,57 +66,5 @@
             el.addEventListener('input', save);
             el.addEventListener('change', save);
         });
-    })();
-</script>
-<script>
-    // Co-author search: suggests students while an ID number is typed
-    (function () {
-        var input = document.getElementById('CoAuthorIds');
-        var box = document.getElementById('coAuthorSuggestions');
-        if (!input || !box) return;
-        var timer = null;
-
-        function tokens() {
-            return input.value.split(',').map(function (t) { return t.trim(); });
-        }
-
-        function hide() { box.innerHTML = ''; }
-
-        function pick(idNumber) {
-            var parts = tokens();
-            parts[parts.length - 1] = idNumber;
-            input.value = parts.join(', ') + ', ';
-            hide();
-            input.focus();
-            input.dispatchEvent(new Event('input'));   // also saves the draft
-        }
-
-        function show(list) {
-            var chosen = tokens();
-            hide();
-            list.filter(function (s) { return chosen.indexOf(s.idNumber) === -1; })
-                .forEach(function (s) {
-                    var b = document.createElement('button');
-                    b.type = 'button';
-                    b.className = 'list-group-item list-group-item-action';
-                    b.textContent = s.idNumber + ' - ' + s.fullName;
-                    b.addEventListener('click', function () { pick(s.idNumber); });
-                    box.appendChild(b);
-                });
-        }
-
-        input.addEventListener('input', function () {
-            clearTimeout(timer);
-            var term = tokens().pop();
-            if (term.length < 2) { hide(); return; }
-            timer = setTimeout(function () {
-                fetch('@(Url.Action("FindStudents", "Student"))?term=' + encodeURIComponent(term))
-                    .then(function (r) { return r.ok ? r.json() : []; })
-                    .then(show)
-                    .catch(hide);
-            }, 250);
-        });
-
-        document.addEventListener('click', function (e) { if (e.target !== input) hide(); });
     })();
 </script>

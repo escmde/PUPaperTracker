@@ -119,7 +119,7 @@ public static class TextMatch
         }
 
         var total = a.Count + b.Count - matched;
-        return Math.Round(matched * 100.0 / total, 1);
+        return matched * 100.0 / total;
     }
 
     // Edit distance where swapping two neighbouring letters counts as one edit

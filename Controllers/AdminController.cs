@@ -11,17 +11,17 @@ namespace PUPaperTracker.Controllers;
 [Authorize(Roles = "Admin")]
 public class AdminController : Controller
 {
-    private const long MaxFileSize = 20 * 1024 * 1024; // 20 MB
-
     private readonly AppDbContext _db;
     private readonly PdfTextService _pdf;
     private readonly ArchiveCache _cache;
+    private readonly ArchiveService _archive;
 
-    public AdminController(AppDbContext db, PdfTextService pdf, ArchiveCache cache)
+    public AdminController(AppDbContext db, PdfTextService pdf, ArchiveCache cache, ArchiveService archive)
     {
         _db = db;
         _pdf = pdf;
         _cache = cache;
+        _archive = archive;
     }
 
     public async Task<IActionResult> Index()
@@ -30,16 +30,49 @@ public class AdminController : Controller
         ViewBag.Faculty = await _db.Users.CountAsync(u => u.Role == UserRole.Faculty && !u.IsDeleted);
         ViewBag.Archives = await _db.ArchivePapers.CountAsync(a => !a.IsDeleted);
         ViewBag.Proposals = await _db.Proposals.CountAsync(p => !p.IsDeleted);
-        ViewBag.Limits = await _db.Settings.AsNoTracking().FirstAsync();
+        ViewBag.Limits = SimilarityLimits.CreateSettings();
         return View();
     }
 
     // ---------- User accounts ----------
-    public async Task<IActionResult> Users()
+    public async Task<IActionResult> Users(string? q, string? role)
     {
+        var all = await _db.Users.AsNoTracking().Where(u => !u.IsDeleted)
+            .OrderBy(u => u.Role).ThenBy(u => u.FullName).ToListAsync();
+
+        var roleFilter = (role ?? "all").Trim().ToLowerInvariant() switch
+        {
+            "student" or "students" => "student",
+            "faculty" => "faculty",
+            "admin" or "admins" => "admin",
+            _ => "all"
+        };
+
+        var query = (q ?? "").Trim();
+        var filtered = all.AsEnumerable();
+        filtered = roleFilter switch
+        {
+            "student" => filtered.Where(u => u.Role == UserRole.Student),
+            "faculty" => filtered.Where(u => u.Role == UserRole.Faculty),
+            "admin" => filtered.Where(u => u.Role == UserRole.Admin),
+            _ => filtered
+        };
+        if (query.Length > 0)
+        {
+            filtered = filtered.Where(u =>
+                u.FullName.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || u.IdNumber.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || u.Email.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }
+
+        ViewBag.Query = query;
+        ViewBag.RoleFilter = roleFilter;
+        ViewBag.TotalCount = all.Count;
+        ViewBag.StudentCount = all.Count(u => u.Role == UserRole.Student);
+        ViewBag.FacultyCount = all.Count(u => u.Role == UserRole.Faculty);
+        ViewBag.AdminCount = all.Count(u => u.Role == UserRole.Admin);
         ViewBag.DeletedCount = await _db.Users.CountAsync(u => u.IsDeleted);
-        return View(await _db.Users.AsNoTracking().Where(u => !u.IsDeleted)
-            .OrderBy(u => u.Role).ThenBy(u => u.FullName).ToListAsync());
+        return View(filtered.ToList());
     }
 
     [HttpGet]
@@ -85,6 +118,7 @@ public class AdminController : Controller
             Role = model.Role
         });
         await _db.SaveChangesAsync();
+        TempData["Success"] = $"{model.FirstName.Trim()} {model.LastName?.Trim()} was created as a {model.Role} account.";
         return RedirectToAction(nameof(Users));
     }
 
@@ -212,17 +246,58 @@ public class AdminController : Controller
         foreach (var p in proposals) _pdf.Delete(p.FileName);
         _db.Proposals.RemoveRange(proposals);
 
+        var deletedName = user.FullName;
+        // SQL Server does not allow multiple cascading paths through User -> Proposal -> Notification.
+        // Remove this user's inbox records explicitly before deleting the account.
+        var notifications = await _db.ProposalNotifications
+            .Where(n => n.RecipientUserId == id)
+            .ToListAsync();
+        _db.ProposalNotifications.RemoveRange(notifications);
+
         _db.Users.Remove(user);
         await _db.SaveChangesAsync();
+        TempData["Success"] = $"{deletedName} was permanently deleted.";
         return RedirectToAction(nameof(DeletedUsers));
     }
 
-    // ---------- Historical archive ----------
-    public async Task<IActionResult> Archives()
+    // ---------- Historical archive (similarity archive + uploaded finished papers) ----------
+    public async Task<IActionResult> Archives(string? q, string? filter)
     {
+        var all = await _db.ArchivePapers.AsNoTracking().Where(a => !a.IsDeleted)
+            .OrderByDescending(a => a.Year).ThenBy(a => a.Title).ToListAsync();
+
+        var titleFilter = (filter ?? "all").Trim().ToLowerInvariant() switch
+        {
+            "uploaded" or "papers" => "uploaded",
+            "approved" or "titles" => "approved",
+            _ => "all"
+        };
+
+        var query = (q ?? "").Trim();
+        var filtered = all.AsEnumerable();
+        // All titles: uploaded complete papers + approved proposals. Uploaded: complete papers only.
+        // Approved: approved titles / proposals only.
+        filtered = titleFilter switch
+        {
+            "uploaded" => filtered.Where(a => a.ProposalId == null),
+            "approved" => filtered.Where(a => a.ProposalId != null),
+            _ => filtered
+        };
+        if (query.Length > 0)
+        {
+            filtered = filtered.Where(a =>
+                a.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || a.Authors.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || a.Year.ToString().Contains(query));
+        }
+
+        ViewBag.Query = query;
+        ViewBag.TitleFilter = titleFilter;
+        ViewBag.UploadedCount = all.Count(a => a.ProposalId == null);
+        ViewBag.ApprovedCount = all.Count(a => a.ProposalId != null);
+        ViewBag.TotalCount = all.Count;
         ViewBag.DeletedCount = await _db.ArchivePapers.CountAsync(a => a.IsDeleted);
-        return View(await _db.ArchivePapers.AsNoTracking().Where(a => !a.IsDeleted)
-            .OrderByDescending(a => a.Year).ThenBy(a => a.Title).ToListAsync());
+        return View(filtered.ToList());
     }
 
     // Deleted titles: restore them or remove them for good
@@ -236,19 +311,16 @@ public class AdminController : Controller
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(30_000_000)]
     public async Task<IActionResult> AddArchive(ArchiveViewModel model)
     {
-        if (model.PdfFile == null || model.PdfFile.Length == 0)
-            ModelState.AddModelError(nameof(model.PdfFile), "Please choose a PDF file.");
-        else if (!model.PdfFile.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
-            ModelState.AddModelError(nameof(model.PdfFile), "Only PDF files are allowed.");
-        else if (model.PdfFile.Length > MaxFileSize)
-            ModelState.AddModelError(nameof(model.PdfFile), "The file is larger than 20 MB.");
+        var fileError = _archive.ValidatePdf(model.PdfFile);
+        if (fileError != null)
+            ModelState.AddModelError(nameof(model.PdfFile), fileError);
 
         if (!ModelState.IsValid) return View(model);
 
-        string storedName, text;
         try
         {
-            (storedName, text) = await _pdf.SaveAndExtractAsync(model.PdfFile!);
+            await _archive.AddPaperAsync(model.Title.Trim(), model.Authors.Trim(), model.Year,
+                model.Abstract, model.PdfFile!);
         }
         catch (InvalidDataException ex)
         {
@@ -256,17 +328,7 @@ public class AdminController : Controller
             return View(model);
         }
 
-        _db.ArchivePapers.Add(new ArchivePaper
-        {
-            Title = model.Title.Trim(),
-            Authors = model.Authors.Trim(),
-            Year = model.Year,
-            Abstract = model.Abstract,
-            FileName = storedName,
-            ExtractedText = text
-        });
-        await _db.SaveChangesAsync();
-        _cache.Invalidate();
+        TempData["Success"] = $"\"{model.Title.Trim()}\" was added to the archive.";
         return RedirectToAction(nameof(Archives));
     }
 
@@ -343,31 +405,4 @@ public class AdminController : Controller
         if (proposal != null) proposal.IsDeleted = deleted;
     }
 
-    // ---------- Maximum allowed similarity (title, abstract, full manuscript) ----------
-    [HttpGet]
-    public async Task<IActionResult> Settings()
-    {
-        var limits = await _db.Settings.AsNoTracking().FirstAsync();
-        return View(new ThresholdsViewModel
-        {
-            TitleThreshold = limits.TitleThreshold,
-            AbstractThreshold = limits.AbstractThreshold,
-            PdfThreshold = limits.PdfThreshold
-        });
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Settings(ThresholdsViewModel model)
-    {
-        if (!ModelState.IsValid) return View(model);
-
-        var limits = await _db.Settings.FirstAsync();
-        limits.TitleThreshold = model.TitleThreshold;
-        limits.AbstractThreshold = model.AbstractThreshold;
-        limits.PdfThreshold = model.PdfThreshold;
-        await _db.SaveChangesAsync();
-
-        TempData["Success"] = "The maximum allowed similarity was saved.";
-        return RedirectToAction(nameof(Index));
-    }
 }

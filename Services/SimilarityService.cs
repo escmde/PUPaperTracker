@@ -32,8 +32,9 @@ public class SimilarityService
         _cache = cache;
     }
 
-    // The maximum allowed similarity for the title, the abstract and the PDF (set by the admin)
-    public Task<AppSetting> GetLimitsAsync() => _db.Settings.AsNoTracking().FirstAsync();
+    // The maximum allowed similarity for the title, the abstract and the PDF.
+    // Fixed in SimilarityLimits and not editable from the Admin interface.
+    public Task<AppSetting> GetLimitsAsync() => Task.FromResult(SimilarityLimits.CreateSettings());
 
     // Runs three SEPARATE checks against the historical archive (papers uploaded by the admin
     // + titles approved by advisers): the research title, the abstract and the full manuscript (PDF text).
@@ -41,7 +42,7 @@ public class SimilarityService
     // Proposals that are pending or being revised are not compared, because they are not approved.
     public async Task<PaperCheckResult> CheckPaperAsync(string title, string? abstractText, string text)
     {
-        var limits = await GetLimitsAsync();
+        var limits = SimilarityLimits.CreateSettings();
         var papers = await _cache.GetAsync(_db);   // prepared once, see ArchiveCache
 
         var myTitle = TextMatch.Keywords(title);
@@ -59,6 +60,8 @@ public class SimilarityService
             {
                 MatchedTitle = paper.Title,
                 Source = paper.Approved ? "Approved proposal" : "Archive",
+                ArchivePaperId = paper.Id,
+                IsRepository = paper.IsRepository,
                 TitlePercent = titlePercent,
                 AbstractPercent = abstractPercent,
                 PdfPercent = pdfPercent,
@@ -96,10 +99,34 @@ public class SimilarityService
         return result;
     }
 
+    // Duplicate check for final paper uploads: compares the title and the brief summary against
+    // finished repository papers. Returns possible duplicates; it never blocks the upload.
+    public async Task<List<PaperMatchViewModel>> FindRepositoryDuplicatesAsync(string title, string? abstractText)
+    {
+        var papers = await _cache.GetAsync(_db);
+        var myTitle = TextMatch.Keywords(title);
+        var myAbstract = TextMatch.ShingleHashes(abstractText ?? "");
+
+        return papers
+            .Where(paper => paper.IsRepository)
+            .Select(paper => new PaperMatchViewModel
+            {
+                Title = paper.Title,
+                ArchivePaperId = paper.Id,
+                IsRepository = true,
+                TitlePercent = TextMatch.Similarity(myTitle, paper.TitleWords),
+                AbstractPercent = Containment(myAbstract, paper.AbstractShingles)
+            })
+            .Where(match => match.TitlePercent >= 45 || match.AbstractPercent >= 45)
+            .OrderByDescending(match => Math.Max(match.TitlePercent, match.AbstractPercent))
+            .Take(5)
+            .ToList();
+    }
+
     // Compares only a title against the titles in the historical archive (typos are tolerated)
     public async Task<List<SimilarityMatch>> CheckTitleAsync(string title)
     {
-        var limits = await GetLimitsAsync();
+        var limits = SimilarityLimits.CreateSettings();
         var papers = await _cache.GetAsync(_db);
         var mine = TextMatch.Keywords(title);
 
@@ -110,6 +137,8 @@ public class SimilarityService
                 {
                     MatchedTitle = paper.Title,
                     Source = paper.Approved ? "Approved proposal" : "Archive",
+                    ArchivePaperId = paper.Id,
+                    IsRepository = paper.IsRepository,
                     TitlePercent = percent,
                     TitleFlagged = percent > limits.TitleThreshold
                 };
@@ -128,6 +157,6 @@ public class SimilarityService
         foreach (var phrase in mine)
             if (other.Contains(phrase)) shared++;
 
-        return Math.Round(shared * 100.0 / mine.Count, 1);
+        return shared * 100.0 / mine.Count;
     }
 }

@@ -11,10 +11,9 @@ var builder = WebApplication.CreateBuilder(args);
 // MVC (controllers + Razor views)
 builder.Services.AddControllersWithViews();
 
-// Data: kept in memory only. There is no database server and no database file, so every run of the app
-// starts empty (apart from the default data added below) and nothing is saved when the app stops.
+// SQL Server is the durable store. Override this connection string with the target SQL Server instance.
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseInMemoryDatabase("PUPaperTracker"));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("PUPaperTracker")));
 
 // Login system based on cookies
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -51,17 +50,31 @@ builder.Services.AddScoped<PdfTextService>();
 builder.Services.AddSingleton<ArchiveCache>();
 builder.Services.AddScoped<SimilarityService>();
 builder.Services.AddScoped<RepositoryService>();
+builder.Services.AddScoped<ArchiveService>();
 builder.Services.AddScoped<EmailService>();
+builder.Services.AddScoped<OtpService>();   // V2: email verification codes
 
 var app = builder.Build();
 
-// At every start: load the default data (admin and faculty accounts, limits, sample papers) and remove PDFs left from the last run
+// Apply pending SQL Server schema migrations, then add prototype seed data if missing.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
     DbSeeder.Seed(db);
-    DbSeeder.ClearUploads(app.Environment.WebRootPath);
 }
+
+// Uploaded documents are private: the static file middleware must never serve /uploads directly.
+// Authorized access goes through DocumentController/Download instead.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/uploads", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await next();
+});
 
 app.UseStaticFiles();
 app.UseRouting();

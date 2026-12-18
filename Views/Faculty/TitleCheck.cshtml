@@ -1,3 +1,89 @@
 @model TitleCheckViewModel
-@{ ViewData["Title"] = "Title Uniqueness Check"; }
-<partial name="_TitleCheck" model="Model" />
+@{
+    ViewData["Title"] = "Title Check";
+}
+<section class="v2-titlecheck-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Title uniqueness</span>
+            <h1>Title Check</h1>
+            <p>
+                Type a title to see how close it is to the titles in the historical archive.
+                Capital letters, typos and swapped letters are tolerated, so "MoBilE adn WbE BasdE" is read as "mobile and web based".
+            </p>
+        </div>
+        <div class="v2-action-row">
+            <a class="v2-secondary-action" asp-action="Index">Back to dashboard</a>
+        </div>
+    </header>
+
+    <form asp-action="TitleCheck" method="post" class="v2-form-panel" style="max-width:820px;margin-bottom:16px;">
+        <div asp-validation-summary="ModelOnly" class="v2-validation" role="alert"></div>
+        <div class="v2-form-group" style="margin-bottom:0;">
+            <label asp-for="Title"></label>
+            <input asp-for="Title" class="v2-input" autocomplete="off" placeholder="Enter a proposed research title" />
+            <span asp-validation-for="Title" class="v2-field-error"></span>
+        </div>
+        <div class="v2-form-actions">
+            <button type="submit" class="v2-primary-action">Check title</button>
+        </div>
+    </form>
+
+    @if (Model.Matches != null)
+    {
+        var highest = Model.Matches.Any() ? Model.Matches.Max(m => m.TitlePercent) : 0;
+        <div class="v2-detail-notice @(highest > Model.Threshold ? "is-warning" : "is-success")"
+             style="max-width:820px;margin-bottom:14px;" role="status">
+            @if (highest > Model.Threshold)
+            {
+                <text>
+                    The closest title is @highest.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)% similar,
+                    above the @Model.Threshold.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)% maximum allowed for titles.
+                    A proposal with this title would be flagged for manual evaluation by the adviser.
+                </text>
+            }
+            else
+            {
+                <text>
+                    This title is within the @Model.Threshold.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)% limit
+                    (closest match: @highest.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%).
+                </text>
+            }
+        </div>
+
+        @if (Model.Matches.Count == 0)
+        {
+            <div class="v2-state-panel" style="max-width:820px;">
+                <h2>No close titles found</h2>
+                <p>No archived title is similar to this title.</p>
+            </div>
+        }
+        else
+        {
+            <div class="v2-table-panel" style="max-width:820px;">
+                <div class="v2-table-wrap">
+                    <table class="v2-detail-table">
+                        <thead>
+                            <tr><th>Closest title</th><th>Source</th><th>Similarity</th><th>Result</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var match in Model.Matches)
+                            {
+                                <tr>
+                                    <td>@match.MatchedTitle</td>
+                                    <td>@match.Source</td>
+                                    <td class="@(match.TitleFlagged ? "is-flagged" : "")">@match.TitlePercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                                    <td>
+                                        <span class="v2-detail-result @(match.TitleFlagged ? "is-flagged" : "is-ok")">
+                                            @(match.TitleFlagged ? "Flagged" : "Within the limit")
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+</section>

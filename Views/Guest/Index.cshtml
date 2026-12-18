@@ -1,7 +1,10 @@
-@model List<RepositoryItem>
-@{ ViewData["Title"] = "Capstone Repository (Guest)"; }
-<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <span><strong>Guest mode:</strong> you can only browse the capstone repository.</span>
-    <a class="btn btn-outline-primary btn-sm" asp-controller="Home" asp-action="Index">Back to main page</a>
+@model RepositoryPageViewModel
+@{
+    Layout = "_GuestLayout";
+    ViewData["Title"] = "Capstone Repository (Guest)";
+}
+<div class="v2-restriction-note" role="note">
+    Guest mode is read-only: guests can browse the repository and view or download public finished-paper PDFs. Dashboard, proposal submission, Paper Checker, notifications, profiles, and private documents require an account.
 </div>
+
 <partial name="_Repository" model="Model" />

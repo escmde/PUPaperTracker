@@ -1,0 +1,56 @@
+@* V2 chrome for the public guest repository. Guest access is enforced by GuestController and auth rules. *@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - PUPaperTracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/v2.css" asp-append-version="true" />
+</head>
+<body class="v2-student v2-guest">
+    <header class="v2-navbar">
+        <div class="v2-navbar-inner">
+            <a class="v2-brand" asp-controller="Home" asp-action="Index">
+                <img src="~/images/Logo-wordmark.svg" asp-append-version="true" alt="PUPaperTracker" />
+            </a>
+            <nav class="v2-nav v2-guest-nav" aria-label="Guest">
+                <a class="v2-nav-link" asp-controller="Home" asp-action="Index">Home</a>
+                <a class="v2-nav-link" asp-controller="Guest" asp-action="Index">Repository</a>
+                <a class="v2-nav-link" asp-controller="Account" asp-action="Login">Log in</a>
+                <a class="v2-nav-link v2-guest-signup" asp-controller="Account" asp-action="SignUp">Sign up</a>
+            </nav>
+            <div class="v2-menu">
+                <button type="button" class="v2-icon-btn" data-menu-toggle aria-label="Guest menu" aria-expanded="false" aria-controls="v2-guest-menu">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <path d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+                <div class="v2-menu-panel" id="v2-guest-menu" data-menu-panel hidden>
+                    <p class="v2-menu-name">Guest mode</p>
+                    <p class="v2-menu-id">Browse only</p>
+                    <div class="v2-menu-nav is-always-visible">
+                        <a class="v2-menu-link" asp-controller="Home" asp-action="Index">Home</a>
+                        <a class="v2-menu-link" asp-controller="Guest" asp-action="Index">Repository</a>
+                        <a class="v2-menu-link" asp-controller="Account" asp-action="Login">Log in</a>
+                        <a class="v2-menu-link" asp-controller="Account" asp-action="SignUp">Sign up</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="v2-page">
+        @if (TempData["Error"] is string flashError)
+        {
+            <div class="v2-flash v2-flash-error v2-flash-page" role="alert">@flashError</div>
+        }
+        @RenderBody()
+    </main>
+
+    <script src="~/js/v2.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

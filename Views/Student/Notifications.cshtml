@@ -1,0 +1,69 @@
+@model List<ProposalNotification>
+@{
+    ViewData["Title"] = "Notifications";
+    var unread = Model.Count(n => !n.IsRead);
+}
+<section class="v2-notifications-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Adviser updates</span>
+            <h1>Notifications</h1>
+            <p>Updates sent by faculty for proposals you wrote or co-wrote.</p>
+        </div>
+        <div class="v2-action-row">
+            <span class="v2-count-pill">@unread unread</span>
+            @if (unread > 0)
+            {
+                <form asp-action="MarkAllNotificationsRead" method="post">
+                    @Html.AntiForgeryToken()
+                    <button class="v2-secondary-action" type="submit">Mark all as read</button>
+                </form>
+            }
+        </div>
+    </header>
+
+    @if (Model.Count == 0)
+    {
+        <div class="v2-state-panel">
+            <h2>No notifications yet</h2>
+            <p>Adviser responses and review updates will appear here after you submit a proposal.</p>
+            <a class="v2-text-action" asp-action="Index">View my proposals</a>
+        </div>
+    }
+    else
+    {
+        <div class="v2-notification-list">
+            @foreach (var note in Model.OrderByDescending(n => n.CreatedAt))
+            {
+                <article class="v2-notification-item @(note.IsRead ? "" : "is-unread")">
+                    <div class="v2-notification-icon" aria-hidden="true">@(note.IsRead ? "✓" : "!")</div>
+                    <div class="v2-notification-body">
+                        <div class="v2-notification-top">
+                            <h2>@note.UpdateText</h2>
+                            <time datetime="@note.CreatedAt.ToString("s")">@note.CreatedAt.ToString("MMM d, yyyy h:mm tt")</time>
+                        </div>
+                        <p class="v2-notification-meta">@note.AdviserName &middot; @note.ProposalTitle</p>
+                        @if (!string.IsNullOrWhiteSpace(note.Remarks))
+                        {
+                            <p class="v2-notification-remarks">@note.Remarks</p>
+                        }
+                        <div class="v2-notification-actions">
+                            <a class="v2-text-action" asp-action="NotificationDetails" asp-route-id="@note.Id">View details</a>
+                            @if (!note.IsRead)
+                            {
+                                <form asp-action="MarkNotificationRead" asp-route-id="@note.Id" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <button class="v2-link-button" type="submit">Mark as read</button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                    @if (!note.IsRead)
+                    {
+                        <span class="v2-unread-dot" aria-label="Unread"></span>
+                    }
+                </article>
+            }
+        </div>
+    }
+</section>

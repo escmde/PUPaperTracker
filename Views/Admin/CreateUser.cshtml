@@ -1,44 +1,65 @@
 @model CreateUserViewModel
-@{ ViewData["Title"] = "Create User"; }
-<h2>Create User</h2>
-<p class="text-muted">
-    Give the user their ID number and a temporary password. They must change the password the first time they log in.
-    Student ID format: <code>202609786MN0</code> and student email: <code>name@iskolarngbayan.pup.edu.ph</code>.<br />Faculty and admin emails must be <code>name@pup.edu.ph</code>.
-</p>
-<form asp-action="CreateUser" method="post" class="col-md-8">
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-    <div class="mb-3">
-        <label asp-for="Role" class="form-label"></label>
-        <select asp-for="Role" asp-items="Html.GetEnumSelectList<UserRole>()" class="form-select"></select>
-        <div class="form-text">Faculty = adviser / panelist.</div>
-    </div>
-    <div class="mb-3">
-        <label asp-for="IdNumber" class="form-label"></label>
-        <input asp-for="IdNumber" class="form-control text-uppercase" oninput="this.value = this.value.toUpperCase()" />
-        <span asp-validation-for="IdNumber" class="text-danger"></span>
-    </div>
-    <div class="row">
-        <div class="col-md-6 mb-3">
-            <label asp-for="FirstName" class="form-label"></label>
-            <input asp-for="FirstName" class="form-control" />
-            <span asp-validation-for="FirstName" class="text-danger"></span>
+@{
+    ViewData["Title"] = "Create User";
+}
+<section class="v2-admin-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Accounts</span>
+            <h1>Create User</h1>
+            <p>Give the user an ID number and a temporary password. They must change the password the first time they log in.</p>
         </div>
-        <div class="col-md-6 mb-3">
-            <label asp-for="LastName" class="form-label"></label>
-            <input asp-for="LastName" class="form-control" />
-            <span asp-validation-for="LastName" class="text-danger"></span>
+        <div class="v2-action-row">
+            <a class="v2-secondary-action" asp-action="Users">Back to users</a>
         </div>
-    </div>
-    <div class="mb-3">
-        <label asp-for="Email" class="form-label"></label>
-        <input asp-for="Email" class="form-control" />
-        <span asp-validation-for="Email" class="text-danger"></span>
-    </div>
-    <div class="mb-3">
-        <label asp-for="Password" class="form-label"></label>
-        <input asp-for="Password" class="form-control" />
-        <span asp-validation-for="Password" class="text-danger"></span>
-    </div>
-    <button type="submit" class="btn btn-primary">Create</button>
-    <a class="btn btn-outline-secondary" asp-action="Users">Cancel</a>
-</form>
+    </header>
+
+    <form asp-action="CreateUser" method="post" class="v2-form-panel">
+        <div asp-validation-summary="ModelOnly" class="v2-validation" role="alert"></div>
+
+        <div class="v2-form-group">
+            <label asp-for="Role"></label>
+            <select asp-for="Role" asp-items="Html.GetEnumSelectList<UserRole>()" class="v2-input"></select>
+            <span class="v2-form-help">Faculty = adviser / panelist.</span>
+        </div>
+
+        <div class="v2-form-group">
+            <label asp-for="IdNumber"></label>
+            <input asp-for="IdNumber" class="v2-input text-uppercase" oninput="this.value = this.value.toUpperCase()" autocomplete="off" />
+            <span asp-validation-for="IdNumber" class="v2-field-error"></span>
+            <span class="v2-form-help">Student ID format: <code>202609786MN0</code>. Faculty and admin IDs use 4-20 letters or digits.</span>
+        </div>
+
+        <div class="v2-form-grid">
+            <div class="v2-form-group">
+                <label asp-for="FirstName"></label>
+                <input asp-for="FirstName" class="v2-input" />
+                <span asp-validation-for="FirstName" class="v2-field-error"></span>
+            </div>
+            <div class="v2-form-group">
+                <label asp-for="LastName"></label>
+                <input asp-for="LastName" class="v2-input" />
+                <span asp-validation-for="LastName" class="v2-field-error"></span>
+            </div>
+        </div>
+
+        <div class="v2-form-group" style="margin-top:14px;">
+            <label asp-for="Email"></label>
+            <input asp-for="Email" class="v2-input" autocomplete="off" />
+            <span asp-validation-for="Email" class="v2-field-error"></span>
+            <span class="v2-form-help">Student webmail: <code>name@iskolarngbayan.pup.edu.ph</code>. Faculty and admin webmail: <code>name@pup.edu.ph</code>.</span>
+        </div>
+
+        <div class="v2-form-group">
+            <label asp-for="Password"></label>
+            <input asp-for="Password" class="v2-input" autocomplete="new-password" />
+            <span asp-validation-for="Password" class="v2-field-error"></span>
+            <span class="v2-form-help">At least 6 characters. The user must change it at first login.</span>
+        </div>
+
+        <div class="v2-form-actions">
+            <button type="submit" class="v2-primary-action">Create account</button>
+            <a class="v2-secondary-action" asp-action="Users">Cancel</a>
+        </div>
+    </form>
+</section>

@@ -1,45 +1,134 @@
-@model List<Proposal>
-@{ ViewData["Title"] = "Faculty Dashboard"; }
-<h2>Faculty Dashboard</h2>
-<p class="text-muted mt-2">
-    Proposals that students sent to you. Proposals marked <span class="badge bg-danger">Flagged</span> went above a similarity limit
-    and need your manual examination.
-</p>
+@model FacultyDashboardViewModel
+@{
+    ViewData["Title"] = "Faculty Dashboard";
+    var pendingCount = (int)(ViewBag.PendingCount ?? 0);
+    var approvedCount = (int)(ViewBag.ApprovedCount ?? 0);
+    var reevaluateCount = (int)(ViewBag.ReevaluateCount ?? 0);
+}
+<section class="v2-faculty-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Faculty workspace</span>
+            <h1>Faculty Dashboard</h1>
+            <p>
+                Proposals for the courses assigned to you, separated by course code. Inside each course code are
+                separate cards for each group. Once you approve one proposal or select one for revision, the other
+                proposals of that group under the same course code are discarded.
+            </p>
+        </div>
+        <div class="v2-action-row">
+            <a class="v2-secondary-action" asp-action="TitleCheck">Title Check</a>
+            <a class="v2-primary-action" asp-action="Repository">Capstone Repository</a>
+        </div>
+    </header>
 
-@if (!Model.Any())
-{
-    <p class="text-muted">No proposals have been sent to you yet.</p>
-}
-else
-{
-    <div class="table-responsive">
-        <table class="table align-middle">
-            <thead>
-                <tr>
-                    <th>ID numbers</th><th>Authors</th><th>Title</th><th>Submitted</th><th>Similarity checks</th>
-                    <th>Status</th><th>Your response</th><th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var p in Model)
-                {
-                    <tr>
-                        <td><partial name="_AuthorIds" model="p" /></td>
-                        <td><partial name="_AuthorNames" model="p" /></td>
-                        <td>@p.Title</td>
-                        <td class="text-nowrap">@p.SubmittedAt.ToString("yyyy-MM-dd HH:mm")</td>
-                        <td><partial name="_SimilarityBadges" model="p" /></td>
-                        <td><partial name="_StatusBadge" model="p.Status" /></td>
-                        <td>@p.AdviserStatus</td>
-                        <td>
-                            @if (p.AdviserStatus != RequestStatus.Rejected)
-                            {
-                                <a class="btn btn-outline-primary btn-sm" asp-action="Review" asp-route-id="@p.Id">Open</a>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+    <div class="v2-stats-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+        <article class="v2-stat-card">
+            <span>Pending Review</span>
+            <strong>@pendingCount</strong>
+            <small>Proposals waiting for your decision</small>
+        </article>
+        <article class="v2-stat-card">
+            <span>Approved Groups</span>
+            <strong>@approvedCount</strong>
+            <small>Approved with no open comments</small>
+        </article>
+        <article class="v2-stat-card">
+            <span>Resubmit / Re-evaluate</span>
+            <strong>@reevaluateCount</strong>
+            <small>Corrections to confirm or re-evaluate</small>
+        </article>
     </div>
-}
+
+    @if (Model.Courses.Count == 0)
+    {
+        <div class="v2-state-panel"><p>No proposals are assigned to you right now.</p></div>
+    }
+    else
+    {
+        foreach (var course in Model.Courses)
+        {
+            <section class="v2-proposal-section" aria-labelledby="course-@course.CourseCode">
+                <header class="v2-proposal-section-head">
+                    <h2 id="course-@course.CourseCode">
+                        @course.CourseCode
+                        @if (!string.IsNullOrWhiteSpace(course.CourseTitle))
+                        {
+                            <text> — @course.CourseTitle</text>
+                        }
+                    </h2>
+                    <span class="v2-count-pill">@course.Groups.Count group@(course.Groups.Count == 1 ? "" : "s")</span>
+                </header>
+
+                @if (course.Groups.Count == 0)
+                {
+                    <div class="v2-state-panel is-compact"><p>No proposals are waiting for review for this course code.</p></div>
+                }
+                else
+                {
+                    <div class="v2-faculty-groups">
+                        @foreach (var group in course.Groups)
+                        {
+                            <article class="v2-faculty-group">
+                                <header class="v2-faculty-group-head">
+                                    <div>
+                                        <h2>@string.Join(", ", group.Members.Select(m => m.FullName))</h2>
+                                        <p>@string.Join(" · ", group.Members.Select(m => m.IdNumber))</p>
+                                    </div>
+                                    <div class="v2-faculty-group-meta">
+                                        <span class="v2-badge is-neutral">@group.ProposalCount proposal@(group.ProposalCount == 1 ? "" : "s")</span>
+                                        @if (group.HasApproved)
+                                        {
+                                            <span class="v2-badge is-approved">Approved group</span>
+                                        }
+                                    </div>
+                                </header>
+
+                                <div class="v2-faculty-proposals">
+                                    @foreach (var p in group.Proposals)
+                                    {
+                                        <article class="v2-faculty-proposal">
+                                            <div class="v2-faculty-proposal-main">
+                                                <h3>@p.Title</h3>
+                                                <p>
+                                                    Course @(string.IsNullOrWhiteSpace(p.CourseCode) ? "—" : p.CourseCode)
+                                                    &middot; Submitted @p.SubmittedAt.ToString("MMM d, yyyy h:mm tt")
+                                                    &middot; Main author: @(p.Student?.FullName ?? "Unknown")
+                                                    &middot; Members: @string.Join(", ", p.GetAuthors().Select(a => a.FullName))
+                                                    &middot; Version @p.Version
+                                                </p>
+                                                <div class="v2-faculty-proposal-meta">
+                                                    <span class="v2-status-pill">@p.Status</span>
+                                                    @if (p.HasUnresolvedComments)
+                                                    {
+                                                        <span class="v2-response-pill is-rejected">Comments open</span>
+                                                    }
+                                                    @if (p.Status == ProposalStatus.Resubmitted)
+                                                    {
+                                                        <span class="v2-response-pill is-accepted">Re-evaluation</span>
+                                                    }
+                                                    <span class="v2-mini-metrics" style="margin-top:0;">
+                                                        <span class="@(p.FlagTitle ? "is-flagged" : "")">Title @p.TitlePercent.ToString("F2")%</span>
+                                                        <span class="@(p.FlagAbstract ? "is-flagged" : "")">Brief Summary @p.AbstractPercent.ToString("F2")%</span>
+                                                        <span class="@(p.FlagPdf ? "is-flagged" : "")">Manuscript @p.PdfPercent.ToString("F2")%</span>
+                                                    </span>
+                                                </div>
+                                                @if (!string.IsNullOrWhiteSpace(p.FacultyComment))
+                                                {
+                                                    <p class="v2-adviser-comment"><strong>Your comment:</strong> @p.FacultyComment</p>
+                                                }
+                                            </div>
+                                            <div class="v2-faculty-proposal-actions">
+                                                <a class="v2-secondary-action is-small" asp-action="Review" asp-route-id="@p.Id">Open review</a>
+                                            </div>
+                                        </article>
+                                    }
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+        }
+    }
+</section>

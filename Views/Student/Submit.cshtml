@@ -2,131 +2,258 @@
 @{
     var editing = ViewBag.Editing as Proposal;
     var isEdit = editing != null;
-    ViewData["Title"] = isEdit ? "Edit and Resubmit" : "Submit Proposal";
-    var faculty = (List<User>)ViewBag.Faculty;
+    ViewData["Title"] = isEdit ? "Edit and Resubmit" : "Submit for Review";
+    var courses = Model.Courses != null && Model.Courses.Any()
+        ? Model.Courses
+        : (ViewBag.Courses as List<CourseOptionViewModel>) ?? new List<CourseOptionViewModel>();
+    var capacity = ViewBag.Capacity as GroupCapacityViewModel ?? Model.Capacity ?? new GroupCapacityViewModel();
     var userId = User.GetUserId();
     var draftKey = isEdit ? $"pupaper.editDraft.{userId}.{editing!.Id}" : $"pupaper.submitDraft.{userId}";
-    var adviserLocked = isEdit && editing!.AdviserStatus == RequestStatus.Accepted;
-    var adviserName = isEdit ? faculty.FirstOrDefault(f => f.Id == editing!.FacultyId)?.FullName : null;
+    var courseLocked = isEdit && !string.IsNullOrWhiteSpace(editing!.CourseCode);
+    var selectedCourse = courses.FirstOrDefault(c => string.Equals(c.Code, Model.CourseCode, StringComparison.OrdinalIgnoreCase));
+    var adviserName = selectedCourse?.FacultyName
+        ?? (isEdit ? editing!.Faculty?.FullName : null)
+        ?? "Assigned course adviser";
+    var transferFailed = Context.Request.Query["fileTransferUnavailable"].ToString() == "1";
     var confirmText = isEdit
         ? "Are you sure you want to submit this revised proposal? It will be checked again and, if it passes, sent back to your adviser."
-        : "Are you sure you want to submit this proposal? It will be checked for similarity right away.";
+        : "Are you sure you want to submit this proposal? It will be checked for similarity and sent to the adviser you selected.";
 }
-<h2>@(isEdit ? "Edit and Resubmit" : "Submit Proposal")</h2>
 
-@if (isEdit)
-{
-    <div class="alert alert-warning">
-        You are revising <strong>@editing!.Title</strong>. Change what you need, upload your revised PDF and submit again.
-        You can keep revising until your adviser approves the title.
-    </div>
-    @if (!string.IsNullOrWhiteSpace(editing.FacultyComment) || !string.IsNullOrWhiteSpace(editing.ExaminationFinding))
+<section class="sr-page" data-submit-review-page data-student-id="@userId"
+         data-check-url="@Url.Action("Checker", "Student")"
+         data-search-url="@Url.Action("FindStudents", "Student")">
+    <header class="sr-heading">
+        <div>
+            <h1>@(isEdit ? "Edit and Resubmit" : "Submit for Review")</h1>
+            <p>@(isEdit ? "Update your proposal and send it back to your adviser." : "Send your research proposal to a faculty adviser.")</p>
+        </div>
+        @if (!isEdit)
+        {
+            <a asp-controller="Dashboard" asp-action="Index">← Back to Dashboard</a>
+        }
+    </header>
+
+    @if (isEdit)
     {
-        <div class="card border-warning mb-3">
-            <div class="card-body">
-                <h5 class="card-title">Comment from your adviser / panelist@(string.IsNullOrWhiteSpace(adviserName) ? "" : " (" + adviserName + ")")</h5>
+        <div class="sr-notice sr-notice-warning">
+            You are revising <strong>@editing!.Title</strong>. Update the details and document before resubmitting.
+        </div>
+        @if (!string.IsNullOrWhiteSpace(editing.FacultyComment) || !string.IsNullOrWhiteSpace(editing.ExaminationFinding))
+        {
+            <div class="sr-notice sr-adviser-comment">
+                <strong>Comment from your adviser / panelist@(string.IsNullOrWhiteSpace(adviserName) ? "" : " (" + adviserName + ")")</strong>
                 @if (!string.IsNullOrWhiteSpace(editing.ExaminationFinding))
                 {
-                    <p class="mb-1"><strong>Finding after manual examination:</strong> @editing.ExaminationFinding</p>
+                    <p><b>Finding after manual examination:</b> @editing.ExaminationFinding</p>
                 }
                 @if (!string.IsNullOrWhiteSpace(editing.FacultyComment))
                 {
-                    <p class="mb-0" style="white-space: pre-line;">@editing.FacultyComment</p>
+                    <p>@editing.FacultyComment</p>
                 }
             </div>
-        </div>
-    }
-}
-else
-{
-    <p class="text-muted">
-        Upload a text-based PDF (max 20 MB). Your research title, abstract and full manuscript are checked separately against the approved and archived papers.
-        The proposal is sent <strong>only to the adviser / panelist you choose below</strong>. If a check goes above its limit, it is flagged for your adviser's manual examination.
-    </p>
-}
-@if (isEdit)
-{
-    <h5 class="mt-3">Result of the last check</h5>
-    <partial name="_SimilarityTable" model="editing" />
-    <partial name="_Matches" model="editing!.Matches" />
-}
-
-@if (!faculty.Any())
-{
-    <div class="alert alert-warning">No faculty adviser / panelist accounts exist yet. Ask the department admin to create one.</div>
-}
-
-<form asp-action="@(isEdit ? "Edit" : "Submit")" asp-route-id="@(isEdit ? editing!.Id : (int?)null)" method="post"
-      enctype="multipart/form-data" data-editing="@(isEdit ? "true" : "false")"
-      onsubmit="return pupConfirmSubmit(this, '@confirmText');">
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-    <div class="mb-3">
-        <label asp-for="Title" class="form-label"></label>
-        <input asp-for="Title" class="form-control" />
-        <span asp-validation-for="Title" class="text-danger"></span>
-    </div>
-    <div class="mb-3">
-        <label asp-for="Abstract" class="form-label"></label>
-        <textarea asp-for="Abstract" class="form-control" rows="4"></textarea>
-    </div>
-    <div class="mb-3">
-        <label asp-for="CoAuthorIds" class="form-label"></label>
-        <div class="position-relative">
-            <input asp-for="CoAuthorIds" class="form-control text-uppercase" autocomplete="off" placeholder="e.g. 202609786MN0, 202609787MN0"
-                   oninput="this.value = this.value.toUpperCase()" />
-            <div id="coAuthorSuggestions" class="list-group position-absolute w-100 shadow-sm" style="z-index: 1000;"></div>
-        </div>
-        <div class="form-text">Optional. You are already listed as an author. Add your group mates' student ID numbers, separated by commas (up to 4). Start typing an ID and matching students appear: click one to add them.</div>
-        <span asp-validation-for="CoAuthorIds" class="text-danger"></span>
-    </div>
-    @if (adviserLocked)
-    {
-        <div class="mb-3">
-            <label class="form-label">Adviser / Panelist</label>
-            <input class="form-control" value="@(faculty.FirstOrDefault(f => f.Id == editing!.FacultyId)?.FullName)" disabled />
-            <div class="form-text">This adviser already accepted your proposal, so it goes back to the same adviser.</div>
-            <input type="hidden" asp-for="FacultyId" />
-        </div>
-    }
-    else
-    {
-        <div class="mb-3">
-            <label asp-for="FacultyId" class="form-label"></label>
-            <select asp-for="FacultyId" class="form-select">
-                <option value="0">-- Choose adviser / panelist --</option>
-                @foreach (var f in faculty)
-                {
-                    <option value="@f.Id">@f.FullName</option>
-                }
-            </select>
-            <span asp-validation-for="FacultyId" class="text-danger"></span>
-        </div>
-    }
-    <div class="mb-3">
-        <label asp-for="PdfFile" class="form-label">@(isEdit ? "Revised proposal (PDF)" : "Proposal (PDF)")</label>
-        <input asp-for="PdfFile" type="file" accept=".pdf" class="form-control" />
-        @if (isEdit)
-        {
-            <div class="form-text">Choose the revised PDF to replace the current file.</div>
-            <a class="btn btn-outline-primary btn-sm mt-1" href="~/uploads/@editing!.FileName" target="_blank">Open current PDF</a>
         }
-        <span asp-validation-for="PdfFile" class="text-danger"></span>
+        <details class="sr-last-check">
+            <summary>Result of the last similarity check</summary>
+            <partial name="_SimilarityTable" model="editing" />
+            <partial name="_Matches" model="editing!.Matches" />
+        </details>
+    }
+
+    @if (!courses.Any())
+    {
+        <div class="sr-notice sr-notice-warning" role="alert">No courses are available yet. Ask the department admin to set up a course and its faculty adviser.</div>
+    }
+    @if (transferFailed)
+    {
+        <div class="sr-notice sr-notice-warning" role="status">The document could not be carried over from Paper Checker. Please choose the PDF or DOCX again below.</div>
+    }
+
+    <div class="v2-submit-capacity @(capacity.AtLimit ? "is-full" : "")" data-capacity-panel
+         data-capacity-url="@Url.Action("ProposalGroupCount", "Student")"
+         data-count="@capacity.Count" data-limit="@capacity.Limit" data-at-limit="@capacity.AtLimit.ToString().ToLowerInvariant()"
+         data-all-rejected="@capacity.AllRejected.ToString().ToLowerInvariant()" data-is-edit="@isEdit.ToString().ToLowerInvariant()">
+        <div class="v2-capacity-heading">
+            <strong>Submit capacity @(string.IsNullOrWhiteSpace(capacity.CourseCode) ? "" : "· " + capacity.CourseCode)</strong>
+            <span data-capacity-count>@capacity.Count / @capacity.Limit</span>
+        </div>
+        <div class="v2-capacity-bar" data-capacity-bar aria-hidden="true">
+            @for (var i = 0; i < capacity.Limit; i++)
+            {
+                <span class="@(i < capacity.Count ? "is-used" : "")"></span>
+            }
+        </div>
+        <p data-capacity-message>@capacity.Message</p>
     </div>
-    <button type="submit" class="btn btn-primary">@(isEdit ? "Resubmit for checking" : "Upload and check")</button>
+
+    <div class="sr-notice sr-notice-warning" data-capacity-blocked role="alert" hidden="@(isEdit || capacity.CanSubmitNew)">
+        New proposals are disabled for this group and course code. To resubmit a rejected proposal, edit it from the Proposals page once all proposals of the group are rejected.
+    </div>
+
+    <form class="sr-card" asp-action="@(isEdit ? "Edit" : "Submit")" asp-route-id="@(isEdit ? editing!.Id : (int?)null)" method="post"
+          enctype="multipart/form-data" data-editing="@(isEdit ? "true" : "false")" data-confirm-message="@confirmText"
+          data-capacity-form>
+        <div asp-validation-summary="ModelOnly" class="sr-validation-summary" role="alert"></div>
+
+        <div class="sr-entry-view" data-entry-view>
+            <div class="sr-form-grid">
+                <section class="sr-section" aria-labelledby="sr-proposal-title">
+                    <h2 id="sr-proposal-title">Proposal Information</h2>
+                    <div class="sr-field">
+                        <label asp-for="Title">Title <span aria-hidden="true">*</span></label>
+                        <input asp-for="Title" autocomplete="off" required placeholder="Enter paper title" />
+                        <span asp-validation-for="Title" class="sr-field-error"></span>
+                    </div>
+                    <div class="sr-field">
+                        <label asp-for="Abstract">Abstract</label>
+                        <textarea asp-for="Abstract" rows="6" placeholder="Enter your research abstract..."></textarea>
+                        <span asp-validation-for="Abstract" class="sr-field-error"></span>
+                    </div>
+                </section>
+
+                <section class="sr-section" aria-labelledby="sr-group-title">
+                    <div class="sr-section-heading">
+                        <h2 id="sr-group-title">Research Group</h2>
+                        <span>Draft · Not submitted</span>
+                    </div>
+                    <div class="sr-field">
+                        <label for="sr-member-search">Members</label>
+                        <div class="sr-member-picker" data-member-picker>
+                            <input asp-for="CoAuthorIds" type="hidden" data-selected-member-ids />
+                            <div class="sr-member-entry">
+                                <input id="sr-member-search" type="search" autocomplete="off" placeholder="Search by name or student ID" data-member-search aria-controls="coAuthorSuggestions" />
+                                <button type="button" data-member-add disabled>+ Add</button>
+                                <div id="coAuthorSuggestions" class="sr-member-suggestions" data-member-suggestions role="listbox" hidden></div>
+                            </div>
+                            <div class="sr-selected-members" data-selected-members aria-live="polite">
+                                @foreach (var member in Model.SelectedMembers)
+                                {
+                                    <div class="sr-member-chip" data-member-id="@member.IdNumber">
+                                        <span><strong>@member.FullName</strong><small>@member.IdNumber</small></span>
+                                        <button type="button" data-remove-member aria-label="Remove @member.FullName">×</button>
+                                    </div>
+                                }
+                            </div>
+                            <p class="sr-member-feedback" data-member-feedback aria-live="polite"></p>
+                        </div>
+                        <small>Optional. Add up to four group members by student ID. Start typing to find an account.</small>
+                        <span asp-validation-for="CoAuthorIds" class="sr-field-error"></span>
+                    </div>
+                    <div class="sr-field sr-course-field">
+                        <label asp-for="CourseCode">Course Code <span aria-hidden="true">*</span></label>
+                        @if (courseLocked)
+                        {
+                            <input value="@editing!.CourseCode" disabled />
+                            <input type="hidden" asp-for="CourseCode" />
+                            <small>The course code of this proposal is fixed. The submission limit is counted per course code.</small>
+                        }
+                        else
+                        {
+                            <select asp-for="CourseCode" required data-course-select>
+                                <option value="">Select course code</option>
+                                @foreach (var c in courses)
+                                {
+                                    <option value="@c.Code" data-faculty="@c.FacultyName">@c.Code — @c.Title</option>
+                                }
+                            </select>
+                            <small>Each course code has its own 3-submission counter for your group.</small>
+                        }
+                        <span asp-validation-for="CourseCode" class="sr-field-error"></span>
+                    </div>
+                    <div class="sr-field sr-adviser-field">
+                        <label>Assigned Adviser</label>
+                        <input value="@adviserName" disabled data-course-adviser />
+                        <small>The faculty assigned to the selected course reviews this proposal. The same adviser reviews resubmissions.</small>
+                    </div>
+                </section>
+
+                <section class="sr-upload-section" aria-labelledby="sr-upload-title">
+                    <label id="sr-upload-title" asp-for="PdfFile">Upload Proposal <span aria-hidden="true">*</span></label>
+                    <div class="sr-upload-row">
+                    <div class="sr-upload-wrap" data-upload-wrap>
+                        <input asp-for="PdfFile" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required data-proposal-file class="sr-file-input" />
+                        <label class="sr-upload-prompt" for="PdfFile" data-upload-prompt>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18V11m-3 3 3-3 3 3"/></svg>
+                            <span>Choose a file or drag it here</span><small>PDF or DOCX · up to 20 MB</small>
+                        </label>
+                        <div class="sr-selected-file" data-selected-file hidden>
+                            <svg class="sr-file-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                            <span class="sr-file-details"><strong data-selected-name></strong><small data-selected-size></small></span>
+                            <div class="sr-file-actions"><button type="button" data-replace-file>Replace</button><button type="button" data-clear-file>Remove</button></div>
+                        </div>
+                        <small class="sr-carried-message" data-carried-message hidden>✓ Carried over from Paper Checker</small>
+                    </div>
+                        <div class="sr-review-action">
+                            <button class="sr-primary-button" type="button" data-review-details>Review Submission</button>
+                            <small>Nothing is sent until you confirm.</small>
+                        </div>
+                    </div>
+                    <small class="sr-help">Choose a PDF or DOCX, up to 20 MB. The checked document carries over from Paper Checker when available.</small>
+                    @if (isEdit)
+                    {
+                        <a class="sr-current-document" asp-controller="Document" asp-action="Download" asp-route-file="@editing!.FileName" target="_blank" rel="noopener">Open current proposal document</a>
+                    }
+                    <span asp-validation-for="PdfFile" class="sr-field-error"></span>
+                    <div class="sr-notice sr-notice-warning sr-file-check-warning" data-file-check-warning hidden role="status">
+                        <div><strong>This document has not been checked.</strong><span>Run Paper Checker on this replacement before submitting it for review.</span></div>
+                        <button type="button" data-check-replacement>Check this document</button>
+                    </div>
+                    <p class="sr-file-checked-message" data-file-checked-message hidden role="status">This document was checked in Paper Checker.</p>
+                </section>
+            </div>
+        </div>
+
+        <section class="sr-review-view" data-review-view hidden aria-labelledby="sr-review-title">
+            <h2 id="sr-review-title">Review your submission</h2>
+            <p class="sr-review-intro">Check every detail before you submit. Nothing has been sent yet.</p>
+            <dl class="sr-summary">
+                <div><dt>Title</dt><dd data-summary-title></dd></div>
+                <div><dt>Abstract</dt><dd data-summary-abstract></dd></div>
+                <div><dt>Course code</dt><dd data-summary-course></dd></div>
+                <div><dt>Members</dt><dd data-summary-members></dd></div>
+                <div><dt>Adviser</dt><dd data-summary-adviser></dd></div>
+                <div><dt>Document</dt><dd><span data-summary-file></span><small data-summary-file-size></small></dd></div>
+                <div>
+                    <dt>Submit capacity</dt>
+                    <dd>
+                        <span data-review-capacity-count>@capacity.Count / @capacity.Limit proposals used · @capacity.Remaining slot@(capacity.Remaining == 1 ? "" : "s") remaining</span>
+                        <small data-review-capacity-message>@capacity.Message</small>
+                    </dd>
+                </div>
+            </dl>
+            <div class="v2-capacity-bar sr-review-capacity-bar" data-review-capacity-bar aria-hidden="true">
+                @for (var i = 0; i < capacity.Limit; i++)
+                {
+                    <span class="@(i < capacity.Count ? "is-used" : "")"></span>
+                }
+            </div>
+            <div class="sr-review-footer">
+                <button type="button" class="sr-secondary-button" data-edit-details>Edit Details</button>
+                <button type="submit" class="sr-primary-button" data-final-submit @( !isEdit && !capacity.CanSubmitNew ? "disabled" : "")>Submit for Review</button>
+            </div>
+        </section>
+    </form>
+
     @if (isEdit)
     {
-        <a class="btn btn-outline-secondary" asp-action="Result" asp-route-id="@editing!.Id">Cancel</a>
+        <form asp-action="DeleteDraft" asp-route-id="@editing!.Id" method="post" class="sr-delete-form"
+              onsubmit="return confirm('Delete this proposal permanently? Your uploaded PDF and its results will be removed. This cannot be undone.');">
+            <button type="submit">Delete this proposal</button>
+        </form>
     }
-</form>
+</section>
 
-@if (isEdit)
-{
-    <form asp-action="DeleteDraft" asp-route-id="@editing!.Id" method="post" class="mt-4"
-          onsubmit="return confirm('Delete this draft permanently? Your uploaded PDF and its results will be removed. This cannot be undone.');">
-        <button type="submit" class="btn btn-outline-danger btn-sm">Delete this draft</button>
-    </form>
-}
+<dialog class="sr-confirm-dialog" data-confirm-dialog aria-labelledby="sr-confirm-title">
+    <h2 id="sr-confirm-title">Confirm submission</h2>
+    <p data-confirm-copy></p>
+    <div>
+        <button type="button" class="sr-secondary-button" data-confirm-cancel>Cancel</button>
+        <button type="button" class="sr-primary-button" data-confirm-accept>Submit for Review</button>
+    </div>
+</dialog>
 
 @section Scripts {
     <partial name="_SubmitScripts" model="draftKey" />
+    <script src="~/js/review-file-transfer.js" asp-append-version="true"></script>
+    <script src="~/js/submit-review.js" asp-append-version="true"></script>
 }

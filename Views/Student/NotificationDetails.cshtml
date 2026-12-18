@@ -1,0 +1,35 @@
+@model ProposalNotification
+@{ ViewData["Title"] = "Notification Details"; }
+<section class="v2-notifications-page v2-notification-detail">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Adviser update</span>
+            <h1>Notification details</h1>
+        </div>
+        <a class="v2-secondary-action" asp-action="Notifications">Back to notifications</a>
+    </header>
+
+    <article class="v2-panel v2-notification-detail-card">
+        <h2>@Model.UpdateText</h2>
+        <dl>
+            <div><dt>Proposal</dt><dd>@Model.ProposalTitle</dd></div>
+            <div><dt>Adviser / panelist</dt><dd>@Model.AdviserName</dd></div>
+            <div><dt>Received</dt><dd>@Model.CreatedAt.ToString("MMM d, yyyy h:mm tt")</dd></div>
+            <div><dt>Status</dt><dd>@(Model.IsRead ? "Read" : "Unread")</dd></div>
+        </dl>
+        @if (!string.IsNullOrWhiteSpace(Model.Remarks))
+        {
+            <div class="v2-notification-remarks"><strong>Remarks</strong><p>@Model.Remarks</p></div>
+        }
+        <div class="v2-action-row">
+            <a class="v2-primary-action" asp-action="Result" asp-route-id="@Model.ProposalId">Open proposal result</a>
+            @if (!Model.IsRead)
+            {
+                <form asp-action="MarkNotificationRead" asp-route-id="@Model.Id" method="post">
+                    @Html.AntiForgeryToken()
+                    <button class="v2-secondary-action" type="submit">Mark as read</button>
+                </form>
+            }
+        </div>
+    </article>
+</section>

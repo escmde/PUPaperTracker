@@ -1,62 +1,123 @@
 @model List<ArchivePaper>
-@{ ViewData["Title"] = "Historical Archive"; }
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>Historical Archive</h2>
-    <div>
-        <a class="btn btn-outline-secondary" asp-action="DeletedArchives">Deleted titles (@ViewBag.DeletedCount)</a>
-        <a class="btn btn-primary" asp-action="AddArchive">Add paper</a>
-    </div>
-</div>
-<p class="text-muted">
-    Papers you upload and research titles approved by advisers (added automatically).
-    Everything here appears in the repository and is used in similarity checks.
-</p>
+@{
+    ViewData["Title"] = "Archive Management";
+    var query = ViewBag.Query as string ?? "";
+    var total = (int)(ViewBag.TotalCount ?? Model.Count);
+    var filter = ViewBag.TitleFilter as string ?? "all";
+    var uploadedCount = (int)(ViewBag.UploadedCount ?? 0);
+    var approvedCount = (int)(ViewBag.ApprovedCount ?? 0);
+}
+<section class="v2-admin-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Historical archive</span>
+            <h1>Archive Management</h1>
+            <p>
+                Finished papers uploaded by the admin are listed in the Capstone Repository and used in similarity checks.
+                Titles approved by advisers are also recorded for similarity checks only.
+            </p>
+        </div>
+        <div class="v2-action-row">
+            <a class="v2-secondary-action" asp-action="DeletedArchives">Deleted titles (@ViewBag.DeletedCount)</a>
+            <a class="v2-primary-action" asp-action="AddArchive">Add paper</a>
+        </div>
+    </header>
 
-@if (!Model.Any())
-{
-    <p class="text-muted">The archive is empty. Add past papers so new proposals can be compared against them.</p>
-}
-else
-{
-    <div class="table-responsive">
-        <table class="table align-middle">
-            <thead><tr><th>Title</th><th>Authors</th><th>Year</th><th>Source</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var a in Model)
-                {
-                    <tr>
-                        <td>
-                            @a.Title
-                            @if (string.IsNullOrEmpty(a.FileName))
-                            {
-                                <span class="badge bg-secondary">sample</span>
-                            }
-                        </td>
-                        <td>@a.Authors</td>
-                        <td>@a.Year</td>
-                        <td>
-                            @if (a.ProposalId != null)
-                            {
-                                <span class="badge bg-primary">Approved title</span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-secondary">Uploaded</span>
-                            }
-                        </td>
-                        <td class="text-nowrap">
-                            @if (!string.IsNullOrEmpty(a.FileName))
-                            {
-                                <a class="btn btn-outline-primary btn-sm" href="~/uploads/@a.FileName" target="_blank">Open PDF</a>
-                            }
-                            <form asp-action="DeleteArchive" asp-route-id="@a.Id" method="post" class="d-inline"
-                                  onsubmit="return confirm('Move this title to Deleted titles? It will leave the repository and the similarity checks. If it is an approved title, the proposal of the student is hidden too. You can restore it later.');">
-                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                            </form>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+    <form method="get" class="v2-filter-bar is-archive" role="search">
+        <input type="hidden" name="filter" value="@filter" />
+        <div class="v2-field-small">
+            <label for="archive-search">Search archive</label>
+            <input id="archive-search" name="q" value="@query" class="v2-input" autocomplete="off"
+                   placeholder="Search by title, author or year" />
+        </div>
+        <div class="v2-filter-actions">
+            <button class="v2-primary-action" type="submit">Search</button>
+            <a class="v2-text-action" asp-action="Archives">Clear</a>
+        </div>
+    </form>
+
+    <div class="v2-filter-chips" role="tablist" aria-label="Archive title filters">
+        <a class="v2-filter-chip @(filter == "all" ? "is-active" : "")" role="tab" aria-selected="@(filter == "all") "
+           asp-action="Archives" asp-route-q="@query" asp-route-filter="all">All titles <span>@total</span></a>
+        <a class="v2-filter-chip @(filter == "uploaded" ? "is-active" : "")" role="tab" aria-selected="@(filter == "uploaded")"
+           asp-action="Archives" asp-route-q="@query" asp-route-filter="uploaded">Uploaded papers <span>@uploadedCount</span></a>
+        <a class="v2-filter-chip @(filter == "approved" ? "is-active" : "")" role="tab" aria-selected="@(filter == "approved")"
+           asp-action="Archives" asp-route-q="@query" asp-route-filter="approved">Approved titles <span>@approvedCount</span></a>
     </div>
-}
+
+    @if (!Model.Any())
+    {
+        <div class="v2-state-panel">
+            <h2>@(total == 0 ? "The archive is empty" : "No matching titles")</h2>
+            <p>
+                @(total == 0
+                    ? "Add past papers so new proposals can be compared against them."
+                    : "No archive title matches this search.")
+            </p>
+            @if (total == 0)
+            {
+                <a class="v2-primary-action" asp-action="AddArchive">Add paper</a>
+            }
+            else
+            {
+                <a class="v2-text-action" asp-action="Archives">Reset search</a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="v2-table-panel">
+            <div class="v2-table-wrap">
+                <table class="v2-table">
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Authors</th>
+                            <th>Year</th>
+                            <th>Source</th>
+                            <th style="text-align:right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in Model)
+                        {
+                            <tr>
+                                <td class="is-wrap">
+                                    <span class="v2-table-title">@a.Title</span>
+                                    @if (string.IsNullOrEmpty(a.FileName))
+                                    {
+                                        <span class="v2-badge is-neutral" style="margin-left:4px;">Sample</span>
+                                    }
+                                </td>
+                                <td>@a.Authors</td>
+                                <td>@a.Year</td>
+                                <td>
+                                    @if (a.ProposalId != null)
+                                    {
+                                        <span class="v2-badge is-info">Approved title</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="v2-badge is-neutral">Uploaded</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="v2-table-actions">
+                                        @if (!string.IsNullOrEmpty(a.FileName))
+                                        {
+                                            <a class="v2-secondary-action is-small" asp-controller="Document" asp-action="Download" asp-route-file="@a.FileName" target="_blank" rel="noopener">Open PDF</a>
+                                        }
+                                        <form asp-action="DeleteArchive" asp-route-id="@a.Id" method="post"
+                                              onsubmit="return confirm('Move this title to Deleted titles? It will leave the repository and the similarity checks. If it is an approved title, the proposal of the student is hidden too. You can restore it later.');">
+                                            <button type="submit" class="v2-secondary-action is-small is-danger">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</section>

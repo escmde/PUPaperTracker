@@ -1,40 +1,68 @@
 @model List<User>
-@{ ViewData["Title"] = "Deleted Users"; }
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>Deleted Users</h2>
-    <a class="btn btn-outline-secondary" asp-action="Users">Back to users</a>
-</div>
-<p class="text-muted">
-    Deleted accounts cannot log in, but nothing is lost. <strong>Restore</strong> brings the account back with the same ID number and password.
-    <strong>Delete permanently</strong> removes the account and the student's proposals for good.
-</p>
-@if (!Model.Any())
-{
-    <p class="text-muted">No deleted users.</p>
+@{
+    ViewData["Title"] = "Deleted Users";
 }
-else
-{
-    <table class="table align-middle">
-        <thead><tr><th>ID number</th><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
-        <tbody>
-            @foreach (var u in Model)
-            {
-                <tr>
-                    <td>@u.IdNumber</td>
-                    <td>@u.FullName</td>
-                    <td>@u.Email</td>
-                    <td>@u.Role</td>
-                    <td class="text-nowrap">
-                        <form asp-action="RestoreUser" asp-route-id="@u.Id" method="post" class="d-inline">
-                            <button type="submit" class="btn btn-success btn-sm">Restore</button>
-                        </form>
-                        <form asp-action="DeleteUserPermanently" asp-route-id="@u.Id" method="post" class="d-inline"
-                              onsubmit="return confirm('Permanently delete this account and its proposals? This cannot be undone.');">
-                            <button type="submit" class="btn btn-danger btn-sm">Delete permanently</button>
-                        </form>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
+<section class="v2-admin-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Accounts</span>
+            <h1>Deleted Users</h1>
+            <p>
+                Deleted accounts cannot log in, but nothing is lost. Restore brings the account back with the same ID number and password.
+                Delete permanently removes the account and the student's proposals for good.
+            </p>
+        </div>
+        <div class="v2-action-row">
+            <a class="v2-secondary-action" asp-action="Users">Back to users</a>
+        </div>
+    </header>
+
+    @if (!Model.Any())
+    {
+        <div class="v2-state-panel">
+            <h2>No deleted users</h2>
+            <p>Accounts moved to Deleted users will appear here.</p>
+            <a class="v2-text-action" asp-action="Users">Back to users</a>
+        </div>
+    }
+    else
+    {
+        <div class="v2-table-panel">
+            <div class="v2-table-wrap">
+                <table class="v2-table">
+                    <thead>
+                        <tr>
+                            <th>ID number</th>
+                            <th>Name</th>
+                            <th>Webmail</th>
+                            <th>Role</th>
+                            <th style="text-align:right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in Model)
+                        {
+                            <tr>
+                                <td><span class="v2-table-title">@u.IdNumber</span></td>
+                                <td>@u.FullName</td>
+                                <td>@u.Email</td>
+                                <td><span class="v2-badge is-neutral">@u.Role</span></td>
+                                <td>
+                                    <div class="v2-table-actions">
+                                        <form asp-action="RestoreUser" asp-route-id="@u.Id" method="post">
+                                            <button type="submit" class="v2-secondary-action is-small">Restore</button>
+                                        </form>
+                                        <form asp-action="DeleteUserPermanently" asp-route-id="@u.Id" method="post"
+                                              onsubmit="return confirm('Permanently delete this account and its proposals? This cannot be undone.');">
+                                            <button type="submit" class="v2-primary-action is-small is-danger">Delete permanently</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</section>

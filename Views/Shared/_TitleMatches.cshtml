@@ -13,7 +13,7 @@ else
                 <tr>
                     <td>@m.MatchedTitle</td>
                     <td>@m.Source</td>
-                    <td class="@(m.TitleFlagged ? "text-danger fw-bold" : "")">@(m.TitlePercent)%</td>
+                    <td class="@(m.TitleFlagged ? "text-danger fw-bold" : "")">@(m.TitlePercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</td>
                 </tr>
             }
         </tbody>

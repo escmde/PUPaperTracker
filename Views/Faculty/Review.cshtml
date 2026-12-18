@@ -1,76 +1,314 @@
 @model Proposal
-@{ ViewData["Title"] = "Review Proposal"; }
-<h2>@Model.Title</h2>
-<p class="text-muted mt-2">Authors: <partial name="_Authors" model="Model" /><br />Submitted on @Model.SubmittedAt.ToString("yyyy-MM-dd HH:mm")</p>
-<p><partial name="_StatusBadge" model="Model.Status" /></p>
-
-@if (!string.IsNullOrWhiteSpace(Model.Abstract))
-{
-    <h5>Abstract</h5>
-    <p>@Model.Abstract</p>
+@{
+    ViewData["Title"] = "Review Proposal";
+    var limits = ViewBag.Limits as AppSetting;
+    var groupProposals = ViewBag.GroupProposals as List<Proposal> ?? new List<Proposal> { Model };
+    var groupCapacity = ViewBag.GroupCapacity as GroupCapacityViewModel ?? new GroupCapacityViewModel();
+    var groupHasApproved = ViewBag.GroupHasApproved == true;
+    var authors = Model.GetAuthors();
+    var matches = Model.Matches ?? new List<SimilarityMatch>();
+    var reviews = ViewBag.Reviews as List<ProposalReview> ?? new List<ProposalReview>();
+    var versions = ViewBag.Versions as List<ProposalVersion> ?? new List<ProposalVersion>();
+    var course = ViewBag.Course as Course;
+    var isReevaluation = Model.Status == ProposalStatus.Resubmitted
+        || (Model.Status == ProposalStatus.Approved && Model.HasUnresolvedComments);
+    var isFinal = Model.Status == ProposalStatus.Approved && !Model.HasUnresolvedComments;
 }
-
-<p><a class="btn btn-outline-primary btn-sm" href="~/uploads/@Model.FileName" target="_blank">Open PDF</a></p>
-
-<h5>Similarity checks</h5>
-<partial name="_SimilarityTable" model="Model" />
-<partial name="_Matches" model="Model.Matches" />
-
-<hr />
-@if (Model.AdviserStatus == RequestStatus.Pending)
-{
-    <h5>Advisership request</h5>
-    <p>@Model.Student?.FullName chose you as adviser / panelist. Accept to review and decide on this proposal, or reject so the student can pick someone else.</p>
-    <form asp-action="Respond" method="post" class="d-inline">
-        <input type="hidden" name="id" value="@Model.Id" />
-        <button type="submit" name="accept" value="true" class="btn btn-success">Accept advisership</button>
-        <button type="submit" name="accept" value="false" class="btn btn-danger">Reject</button>
-    </form>
-    <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
-}
-else if (Model.Status == ProposalStatus.Approved)
-{
-    <div class="alert alert-success">
-        <strong>Approved and locked.</strong> This title is final: it cannot be edited or sent for revision, and it is in the historical archive and the capstone repository.
-    </div>
-    @if (!string.IsNullOrWhiteSpace(Model.ExaminationFinding))
-    {
-        <p><strong>Your finding:</strong> @Model.ExaminationFinding</p>
-    }
-    @if (!string.IsNullOrWhiteSpace(Model.FacultyComment))
-    {
-        <p><strong>Your comment:</strong> @Model.FacultyComment</p>
-    }
-    <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
-}
-else
-{
-    <h5>Your decision</h5>
-    <form asp-action="Review" asp-route-id="@Model.Id" method="post">
-        @if (Model.IsFlagged)
-        {
-            <div class="mb-3">
-                <label class="form-label" for="finding">Finding after manual examination</label>
-                <select id="finding" name="finding" class="form-select" required>
-                    <option value="">-- Choose what the similarities are --</option>
-                    @foreach (var f in ExaminationFindings.All)
-                    {
-                        <option value="@f" selected="@(Model.ExaminationFinding == f)">@f</option>
-                    }
-                </select>
-                <div class="form-text">
-                    This proposal is flagged. Examine the similarities, then record whether they are common technical terms, standard academic expressions,
-                    properly cited material, or substantial copied content. A proposal with substantial copied content cannot be approved.
-                </div>
-            </div>
-        }
-        <div class="mb-3">
-            <label class="form-label" for="comment">Comment for the student</label>
-            <textarea id="comment" name="comment" class="form-control" rows="4"></textarea>
+<section class="v2-review-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">@(isReevaluation ? "Re-evaluate proposal" : "Proposal review")</span>
+            <h1>@Model.Title</h1>
+            <p>
+                Course @(string.IsNullOrWhiteSpace(Model.CourseCode) ? "—" : Model.CourseCode)
+                @if (course != null)
+                {
+                    <text> — @course.Title</text>
+                }
+                &middot; Authors: @string.Join(", ", authors.Select(a => $"{a.FullName} ({a.IdNumber})"))
+                &middot; Submitted @Model.SubmittedAt.ToString("MMM d, yyyy h:mm tt")
+                &middot; Version @Model.Version
+            </p>
         </div>
-        <button type="submit" name="decision" value="approve" class="btn btn-success"
-                onclick="return confirm('Are you sure you want to approve this research title? Once approved it is final, cannot be edited or sent for revision, and it will be added to the historical archive and the capstone repository.');">Approve</button>
-        <button type="submit" name="decision" value="revise" class="btn btn-warning">Request revision</button>
-        <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
-    </form>
-}
+        <div class="v2-action-row">
+            <a class="v2-secondary-action" asp-action="Index">Back to dashboard</a>
+        </div>
+    </header>
+
+    @if (isReevaluation)
+    {
+        <div class="v2-detail-notice is-warning" role="status" style="margin-bottom:14px;">
+            <strong>Resubmit / Re-evaluate.</strong>
+            @(Model.Status == ProposalStatus.Resubmitted
+                ? "The student resubmitted this proposal after your comments. Review the corrected version and confirm that no further corrections are needed."
+                : "This approved proposal still has your open comment. The student can resubmit it for re-evaluation.")
+        </div>
+    }
+
+    <div class="v2-review-grid">
+        <article class="v2-review-card">
+            <h2>Proposal details</h2>
+            <div class="v2-proposal-statuses" style="justify-items:start;grid-auto-flow:column;justify-content:start;gap:8px;margin-bottom:14px;">
+                <span class="v2-status-pill">@Model.Status</span>
+                @if (Model.IsArchived)
+                {
+                    <span class="v2-badge is-approved">Archived</span>
+                }
+                @if (Model.HasUnresolvedComments)
+                {
+                    <span class="v2-response-pill is-rejected">Comments open</span>
+                }
+            </div>
+
+            <dl class="v2-detail-list">
+                <div>
+                    <dt>Abstract</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(Model.Abstract) ? "No abstract provided." : Model.Abstract)</dd>
+                </div>
+                <div>
+                    <dt>Student authors</dt>
+                    <dd>
+                        <ul class="v2-detail-members">
+                            @foreach (var author in authors)
+                            {
+                                <li>
+                                    <strong>@author.FullName</strong>
+                                    <span>@author.IdNumber@(author.Id == Model.StudentId ? " · Submitting student" : " · Group member")</span>
+                                </li>
+                            }
+                        </ul>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Document</dt>
+                    <dd>
+                        @if (string.IsNullOrWhiteSpace(Model.FileName))
+                        {
+                            <span>No document attached</span>
+                        }
+                        else
+                        {
+                            <a class="v2-text-action" asp-controller="Document" asp-action="Download" asp-route-file="@Model.FileName" target="_blank" rel="noopener">Open proposal document &rarr;</a>
+                        }
+                    </dd>
+                </div>
+            </dl>
+
+            @if (!string.IsNullOrWhiteSpace(Model.ExaminationFinding) || !string.IsNullOrWhiteSpace(Model.FacultyComment))
+            {
+                <div class="v2-detail-remarks">
+                    <h3>Your recorded remarks</h3>
+                    @if (!string.IsNullOrWhiteSpace(Model.ExaminationFinding))
+                    {
+                        <p><strong>Finding after manual examination:</strong> @Model.ExaminationFinding</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.FacultyComment))
+                    {
+                        <p><strong>Comment:</strong> @Model.FacultyComment</p>
+                    }
+                </div>
+            }
+
+            <h2 style="margin-top:20px;">Consolidated research group</h2>
+            <p style="margin-top:0;">
+                This group has @groupProposals.Count proposal@(groupProposals.Count == 1 ? "" : "s") and
+                @groupCapacity.RejectionCount rejection@(groupCapacity.RejectionCount == 1 ? "" : "s").
+                Each proposal keeps its own status and history.
+            </p>
+            <ul class="v2-group-mini-list">
+                @foreach (var item in groupProposals.OrderByDescending(p => p.SubmittedAt))
+                {
+                    <li>
+                        <strong>@item.Title @(item.Id == Model.Id ? "(this proposal)" : "")</strong>
+                        <span>
+                            Course @(string.IsNullOrWhiteSpace(item.CourseCode) ? "—" : item.CourseCode)
+                            &middot; Members: @string.Join(", ", item.GetAuthors().Select(a => a.FullName))
+                            &middot; Submitted @item.SubmittedAt.ToString("MMM d, yyyy h:mm tt")
+                        </span>
+                        <span>
+                            Status: @item.Status
+                            @if (item.HasUnresolvedComments)
+                            {
+                                <text> &middot; Open comment</text>
+                            }
+                            @if (item.FacultyId != Model.FacultyId && item.FacultyId != 0)
+                            {
+                                <text> &middot; Assigned to another adviser</text>
+                            }
+                        </span>
+                    </li>
+                }
+            </ul>
+
+            @if (isFinal)
+            {
+                <div class="v2-detail-notice is-success" role="status" style="margin-top:14px;">
+                    <strong>Approved and complete.</strong> No further corrections are needed. The proposal is in Approved Groups and in the student's Archived Proposals.
+                </div>
+            }
+            else if (groupHasApproved && Model.Status != ProposalStatus.Approved)
+            {
+                <div class="v2-detail-notice is-warning" role="status" style="margin-top:14px;">
+                    Another proposal in this group is already approved. @ProposalGrouping.GroupLockedMessage
+                </div>
+            }
+            else if (groupCapacity.AllRejected)
+            {
+                <div class="v2-detail-notice is-warning" role="status" style="margin-top:14px;">
+                    All proposals in this group were rejected. The submitting student may now edit and resubmit a rejected proposal.
+                </div>
+            }
+
+            @if (reviews.Count > 0)
+            {
+                <section class="v2-detail-remarks">
+                    <h3>Review history</h3>
+                    <ul class="v2-history-list">
+                        @foreach (var review in reviews)
+                        {
+                            <li>
+                                <strong>@review.Decision</strong>
+                                <span>@review.CreatedAt.ToString("MMM d, yyyy h:mm tt") · Version @review.VersionNumber · @(review.Adviser?.FullName ?? "Adviser")</span>
+                                @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                {
+                                    <p>@review.Comment</p>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            @if (versions.Count > 0)
+            {
+                <section class="v2-detail-remarks">
+                    <h3>Previous versions</h3>
+                    <ul class="v2-history-list">
+                        @foreach (var version in versions)
+                        {
+                            <li>
+                                <strong>Version @version.VersionNumber — @version.Title</strong>
+                                <span>Submitted @version.SubmittedAt.ToString("MMM d, yyyy h:mm tt") · Status: @version.Status</span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </article>
+
+        <article class="v2-review-card">
+            <h2>Similarity checks</h2>
+            <div class="v2-detail-table-wrap">
+                <table class="v2-detail-table">
+                    <thead>
+                        <tr><th>Check</th><th>Highest similarity</th><th>Maximum allowed</th><th>Result</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Research title</td>
+                            <td>@Model.TitlePercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                            <td>@(limits != null ? limits.TitleThreshold.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + "%" : "-")</td>
+                            <td><span class="v2-detail-result @(Model.FlagTitle ? "is-flagged" : "is-ok")">@(Model.FlagTitle ? "Flagged" : "Within the limit")</span></td>
+                        </tr>
+                        <tr>
+                            <td>Brief Summary</td>
+                            <td>@Model.AbstractPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                            <td>@(limits != null ? limits.AbstractThreshold.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + "%" : "-")</td>
+                            <td><span class="v2-detail-result @(Model.FlagAbstract ? "is-flagged" : "is-ok")">@(Model.FlagAbstract ? "Flagged" : "Within the limit")</span></td>
+                        </tr>
+                        <tr>
+                            <td>Full manuscript</td>
+                            <td>@Model.PdfPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                            <td>@(limits != null ? limits.PdfThreshold.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + "%" : "-")</td>
+                            <td><span class="v2-detail-result @(Model.FlagPdf ? "is-flagged" : "is-ok")">@(Model.FlagPdf ? "Flagged" : "Within the limit")</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.IsFlagged)
+            {
+                <div class="v2-detail-notice is-warning">
+                    Flagged for further evaluation and manual examination. Record your finding before deciding.
+                </div>
+            }
+
+            <h2 style="margin-top:20px;">Matched documents</h2>
+            @if (matches.Count == 0)
+            {
+                <p class="v2-detail-empty">No similar papers were found.</p>
+            }
+            else
+            {
+                <div class="v2-detail-table-wrap">
+                    <table class="v2-detail-table">
+                        <thead>
+                            <tr><th>Closest papers</th><th>Source</th><th>Title</th><th>Brief Summary</th><th>Manuscript</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var match in matches)
+                            {
+                                <tr>
+                                    <td>
+                                        @if (match.IsRepository && match.ArchivePaperId != null)
+                                        {
+                                            <a class="v2-text-action" asp-action="Details" asp-route-id="@match.ArchivePaperId">@match.MatchedTitle</a>
+                                        }
+                                        else
+                                        {
+                                            @match.MatchedTitle
+                                        }
+                                    </td>
+                                    <td>@match.Source</td>
+                                    <td class="@(match.TitleFlagged ? "is-flagged" : "")">@match.TitlePercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                                    <td class="@(match.AbstractFlagged ? "is-flagged" : "")">@match.AbstractPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                                    <td class="@(match.PdfFlagged ? "is-flagged" : "")">@match.PdfPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            @if (!isFinal)
+            {
+                <h2 style="margin-top:20px;">@(isReevaluation ? "Re-evaluation decision" : "Your decision")</h2>
+                <form asp-action="Review" asp-route-id="@Model.Id" method="post" class="v2-decision-form">
+                    @if (Model.IsFlagged)
+                    {
+                        <div class="v2-form-group">
+                            <label for="finding">Finding after manual examination</label>
+                            <select id="finding" name="finding" class="v2-input" required>
+                                <option value="">-- Choose what the similarities are --</option>
+                                @foreach (var f in ExaminationFindings.All)
+                                {
+                                    <option value="@f" selected="@(Model.ExaminationFinding == f ? "selected" : null)">@f</option>
+                                }
+                            </select>
+                            <span class="v2-form-help">
+                                This proposal is flagged. Examine the similarities, then record whether they are common technical terms,
+                                standard academic expressions, properly cited material, or substantial copied content.
+                                A proposal with substantial copied content cannot be approved.
+                            </span>
+                        </div>
+                    }
+                    <div class="v2-form-group">
+                        <label for="comment">Comment for the student</label>
+                        <textarea id="comment" name="comment" class="v2-input" rows="4" placeholder="Leave empty when no further corrections are needed.">@Model.FacultyComment</textarea>
+                        <span class="v2-form-help">
+                            @(isReevaluation
+                                ? "Approve with an empty comment to confirm that no further corrections are needed. This completes the review and resets the group's submission counter for this course code."
+                                : "A comment on approval keeps the proposal in Resubmit / Re-evaluate so the student can correct it.")
+                        </span>
+                    </div>
+                    <div class="v2-decision-actions">
+                        <button type="submit" name="decision" value="approve" class="v2-primary-action"
+                                onclick="return confirm('Approve this research title? Only one proposal can be approved per course code.');">
+                            @(isReevaluation ? "Approve / Confirm no further corrections" : "Approve")
+                        </button>
+                        <button type="submit" name="decision" value="revise" class="v2-secondary-action">Request revision</button>
+                    </div>
+                </form>
+            }
+        </article>
+    </div>
+</section>

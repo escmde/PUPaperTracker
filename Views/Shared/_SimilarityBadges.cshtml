@@ -1,6 +1,6 @@
 @model Proposal
 <div class="small text-nowrap">
-    <div class="@(Model.FlagTitle ? "text-danger fw-bold" : "")">Title: @(Model.TitlePercent)%</div>
-    <div class="@(Model.FlagAbstract ? "text-danger fw-bold" : "")">Abstract: @(Model.AbstractPercent)%</div>
-    <div class="@(Model.FlagPdf ? "text-danger fw-bold" : "")">PDF: @(Model.PdfPercent)%</div>
+    <div class="@(Model.FlagTitle ? "text-danger fw-bold" : "")">Title: @(Model.TitlePercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</div>
+    <div class="@(Model.FlagAbstract ? "text-danger fw-bold" : "")">Abstract: @(Model.AbstractPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</div>
+    <div class="@(Model.FlagPdf ? "text-danger fw-bold" : "")">PDF: @(Model.PdfPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%</div>
 </div>

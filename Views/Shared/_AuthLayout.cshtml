@@ -1,0 +1,37 @@
+@* V2 layout for Sign Up, Verification, Login, Forgot / Reset password. Set with Layout = "_AuthLayout" in each view. *@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - PUPaperTracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/v2.css" />
+</head>
+<body class="v2-auth">
+    <div class="v2-auth-bg" aria-hidden="true"></div>
+    <a class="v2-back" href="@((string?)ViewData["BackUrl"] ?? Url.Action("Index", "Home"))" aria-label="Back">&larr;</a>
+
+    <main class="v2-auth-main">
+        <div class="v2-card">
+            @if (TempData["Error"] is string flashError)
+            {
+                <div class="v2-flash v2-flash-error" role="alert">@flashError</div>
+            }
+            @if (TempData["Info"] is string flashInfo)
+            {
+                <div class="v2-flash v2-flash-info" role="status">@flashInfo</div>
+            }
+            @if (TempData["Success"] is string flashSuccess)
+            {
+                <div class="v2-flash v2-flash-success" role="status">@flashSuccess</div>
+            }
+            @RenderBody()
+        </div>
+    </main>
+
+    <script src="~/js/v2.js"></script>
+</body>
+</html>

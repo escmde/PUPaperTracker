@@ -1,19 +1,73 @@
 @{
-    ViewData["Title"] = "Admin Home";
+    ViewData["Title"] = "Admin Dashboard";
     var limits = (AppSetting)ViewBag.Limits;
 }
-<h2>Department Admin</h2>
-<div class="row g-3 my-3">
-    <div class="col-md-3"><div class="card text-center"><div class="card-body"><h3>@ViewBag.Students</h3>Students</div></div></div>
-    <div class="col-md-3"><div class="card text-center"><div class="card-body"><h3>@ViewBag.Faculty</h3>Faculty</div></div></div>
-    <div class="col-md-3"><div class="card text-center"><div class="card-body"><h3>@ViewBag.Archives</h3>Archived papers</div></div></div>
-    <div class="col-md-3"><div class="card text-center"><div class="card-body"><h3>@ViewBag.Proposals</h3>Proposals</div></div></div>
-</div>
-<p>
-    Maximum allowed similarity: research title <strong>@(limits.TitleThreshold)%</strong>,
-    abstract <strong>@(limits.AbstractThreshold)%</strong>, full manuscript (PDF) <strong>@(limits.PdfThreshold)%</strong>.
-    Anything above a limit is flagged for manual examination by the adviser.
-</p>
-<a class="btn btn-primary" asp-action="Users">Manage users</a>
-<a class="btn btn-primary" asp-action="Archives">Manage archive</a>
-<a class="btn btn-primary" asp-action="Settings">Change similarity limits</a>
+<section class="v2-admin-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Department admin</span>
+            <h1>Admin Dashboard</h1>
+            <p>Manage accounts and the historical archive. Similarity limits are fixed in the backend.</p>
+        </div>
+        <div class="v2-action-row">
+            <a class="v2-primary-action" asp-action="CreateUser">Create user</a>
+            <a class="v2-secondary-action" asp-action="AddArchive">Add archive paper</a>
+        </div>
+    </header>
+
+    <div class="v2-stats-grid">
+        <article class="v2-stat-card">
+            <span>Students</span>
+            <strong>@ViewBag.Students</strong>
+            <small>Active student accounts</small>
+        </article>
+        <article class="v2-stat-card">
+            <span>Faculty / Advisers</span>
+            <strong>@ViewBag.Faculty</strong>
+            <small>Active faculty accounts</small>
+        </article>
+        <article class="v2-stat-card">
+            <span>Archived papers</span>
+            <strong>@ViewBag.Archives</strong>
+            <small>Entries used in similarity checks</small>
+        </article>
+        <article class="v2-stat-card">
+            <span>Proposals</span>
+            <strong>@ViewBag.Proposals</strong>
+            <small>Live student proposals</small>
+        </article>
+    </div>
+
+    <div class="v2-info-panel">
+        <h2>Maximum allowed similarity</h2>
+        <p>
+            The research title, the abstract and the full manuscript are each checked separately against the historical archive.
+            A result above its limit is flagged for manual examination by the adviser.
+        </p>
+        <div class="v2-limit-row">
+            <div class="v2-limit-item">
+                <span>Research title</span>
+                <strong>@(limits.TitleThreshold)%</strong>
+            </div>
+            <div class="v2-limit-item">
+                <span>Abstract</span>
+                <strong>@(limits.AbstractThreshold)%</strong>
+            </div>
+            <div class="v2-limit-item">
+                <span>Full manuscript (PDF)</span>
+                <strong>@(limits.PdfThreshold)%</strong>
+            </div>
+        </div>
+        <p class="v2-detail-note">These limits are fixed in the backend and cannot be changed from the Admin interface.</p>
+    </div>
+
+    <div class="v2-info-panel">
+        <h2>Quick actions</h2>
+        <div class="v2-action-row">
+            <a class="v2-primary-action" asp-action="Users">Manage users</a>
+            <a class="v2-primary-action" asp-action="Archives">Manage archive</a>
+            <a class="v2-secondary-action" asp-action="DeletedUsers">Deleted users</a>
+            <a class="v2-secondary-action" asp-action="DeletedArchives">Deleted titles</a>
+        </div>
+    </div>
+</section>

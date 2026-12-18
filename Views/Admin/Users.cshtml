@@ -1,30 +1,118 @@
 @model List<User>
 @{
-    ViewData["Title"] = "Users";
-    var students = Model.Where(u => u.Role == UserRole.Student).ToList();
-    var advisers = Model.Where(u => u.Role == UserRole.Faculty).ToList();
-    var admins = Model.Where(u => u.Role == UserRole.Admin).ToList();
+    ViewData["Title"] = "User Management";
+    var query = ViewBag.Query as string ?? "";
+    var total = (int)(ViewBag.TotalCount ?? Model.Count);
+    var roleFilter = ViewBag.RoleFilter as string ?? "all";
+    var studentCount = (int)(ViewBag.StudentCount ?? 0);
+    var facultyCount = (int)(ViewBag.FacultyCount ?? 0);
+    var adminCount = (int)(ViewBag.AdminCount ?? 0);
 }
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>User Accounts</h2>
-    <div>
-        <a class="btn btn-outline-secondary" asp-action="DeletedUsers">Deleted users (@ViewBag.DeletedCount)</a>
-        <a class="btn btn-primary" asp-action="CreateUser">Create user</a>
+<section class="v2-admin-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Accounts</span>
+            <h1>User Management</h1>
+            <p>Create and manage student, faculty and admin accounts. Deleted accounts can be restored from Deleted users.</p>
+        </div>
+        <div class="v2-action-row">
+            <a class="v2-secondary-action" asp-action="DeletedUsers">Deleted users (@ViewBag.DeletedCount)</a>
+            <a class="v2-primary-action" asp-action="CreateUser">Create user</a>
+        </div>
+    </header>
+
+    <form method="get" class="v2-filter-bar" role="search">
+        <input type="hidden" name="role" value="@roleFilter" />
+        <div class="v2-field-small">
+            <label for="user-search">Search accounts</label>
+            <input id="user-search" name="q" value="@query" class="v2-input" autocomplete="off"
+                   placeholder="Search by name, ID number or webmail" />
+        </div>
+        <div class="v2-filter-actions">
+            <button class="v2-primary-action" type="submit">Search</button>
+            <a class="v2-text-action" asp-action="Users">Clear</a>
+        </div>
+    </form>
+
+    <div class="v2-filter-chips" role="tablist" aria-label="User role filters">
+        <a class="v2-filter-chip @(roleFilter == "all" ? "is-active" : "")" role="tab" aria-selected="@(roleFilter == "all")"
+           asp-action="Users" asp-route-q="@query" asp-route-role="all">All users <span>@total</span></a>
+        <a class="v2-filter-chip @(roleFilter == "student" ? "is-active" : "")" role="tab" aria-selected="@(roleFilter == "student")"
+           asp-action="Users" asp-route-q="@query" asp-route-role="student">Students <span>@studentCount</span></a>
+        <a class="v2-filter-chip @(roleFilter == "faculty" ? "is-active" : "")" role="tab" aria-selected="@(roleFilter == "faculty")"
+           asp-action="Users" asp-route-q="@query" asp-route-role="faculty">Faculty <span>@facultyCount</span></a>
+        <a class="v2-filter-chip @(roleFilter == "admin" ? "is-active" : "")" role="tab" aria-selected="@(roleFilter == "admin")"
+           asp-action="Users" asp-route-q="@query" asp-route-role="admin">Admins <span>@adminCount</span></a>
     </div>
-</div>
 
-<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-    <span class="text-muted">Jump to:</span>
-    <a class="btn btn-outline-primary btn-sm" href="#students">Students (@students.Count)</a>
-    <a class="btn btn-outline-primary btn-sm" href="#advisers">Advisers / Panelists (@advisers.Count)</a>
-    <a class="btn btn-outline-primary btn-sm" href="#admins">Admins (@admins.Count)</a>
-</div>
+    <div class="v2-count-pill" style="display:inline-block;margin-bottom:10px;">@Model.Count of @total account@(total == 1 ? "" : "s")</div>
 
-<h4 id="students" class="mt-4">Students (@students.Count)</h4>
-<partial name="_UserTable" model="students" />
-
-<h4 id="advisers" class="mt-5">Advisers / Panelists (@advisers.Count)</h4>
-<partial name="_UserTable" model="advisers" />
-
-<h4 id="admins" class="mt-5">Admins (@admins.Count)</h4>
-<partial name="_UserTable" model="admins" />
+    @if (!Model.Any())
+    {
+        <div class="v2-state-panel">
+            <h2>No accounts found</h2>
+            <p>No account matches this search.</p>
+            <a class="v2-text-action" asp-action="Users">Reset search</a>
+        </div>
+    }
+    else
+    {
+        <div class="v2-table-panel">
+            <div class="v2-table-wrap">
+                <table class="v2-table">
+                    <thead>
+                        <tr>
+                            <th>ID number</th>
+                            <th>Name</th>
+                            <th>Webmail</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th style="text-align:right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in Model)
+                        {
+                            var locked = u.LockoutEnd > DateTime.Now;
+                            <tr>
+                                <td><span class="v2-table-title">@u.IdNumber</span></td>
+                                <td>@u.FullName</td>
+                                <td>@u.Email</td>
+                                <td><span class="v2-badge is-neutral">@u.Role</span></td>
+                                <td>
+                                    @if (!u.MustChangePassword && !locked)
+                                    {
+                                        <span class="v2-badge is-active">Active</span>
+                                    }
+                                    @if (u.MustChangePassword)
+                                    {
+                                        <span class="v2-badge is-warning">Must change password</span>
+                                    }
+                                    @if (locked)
+                                    {
+                                        <span class="v2-badge is-danger">Locked</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="v2-table-actions">
+                                        @if (locked)
+                                        {
+                                            <form asp-action="UnlockUser" asp-route-id="@u.Id" method="post">
+                                                <button type="submit" class="v2-secondary-action is-small">Unlock</button>
+                                            </form>
+                                        }
+                                        <a class="v2-secondary-action is-small" asp-action="ResetPassword" asp-route-id="@u.Id">Reset password</a>
+                                        <form asp-action="DeleteUser" asp-route-id="@u.Id" method="post"
+                                              onsubmit="return confirm('Move this account to Deleted users? You can restore it later.');">
+                                            <button type="submit" class="v2-secondary-action is-small is-danger">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</section>

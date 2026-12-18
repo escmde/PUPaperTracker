@@ -1,0 +1,11 @@
+@model string
+@{
+    var isStudent = User.IsInRole("Student");
+    Layout = isStudent ? "_StudentLayout" : "_GuestLayout";
+    ViewData["Title"] = "Paper unavailable";
+}
+<section class="v2-state-panel" role="alert">
+    <h2>Paper unavailable</h2>
+    <p>@Model</p>
+    <a class="v2-primary-action" asp-controller="@(isStudent ? "Student" : "Guest")" asp-action="@(isStudent ? "Repository" : "Index")">Back to Repository</a>
+</section>

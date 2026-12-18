@@ -9,6 +9,9 @@ public static class EmailRules
 
     public static bool IsValidStaff(string email) => HasDomain(email, StaffDomain);
 
+    // The V2 login page takes the webmail of any role: students, faculty or admin
+    public static bool IsValidLoginEmail(string email) => IsValidStudent(email) || IsValidStaff(email);
+
     private static bool HasDomain(string email, string domain)
     {
         var e = email.Trim();

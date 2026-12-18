@@ -1,0 +1,27 @@
+@model User
+@{ ViewData["Title"] = "My Profile"; }
+<section class="v2-profile-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Account</span>
+            <h1>My Profile</h1>
+            <p>Your student identity from the department records.</p>
+        </div>
+    </header>
+
+    <article class="v2-panel v2-profile-card">
+        <div class="v2-profile-avatar" aria-hidden="true">@Model.FullName.First()</div>
+        <div>
+            <h2>@Model.FullName</h2>
+            <p>@Model.Email</p>
+        </div>
+        <dl>
+            <div><dt>Student ID</dt><dd>@Model.IdNumber</dd></div>
+            <div><dt>Role</dt><dd>@Model.Role</dd></div>
+            <div><dt>Email verification</dt><dd>@(Model.IsEmailVerified ? "Verified" : "Not verified")</dd></div>
+        </dl>
+        <div class="v2-action-row">
+            <a class="v2-primary-action" asp-controller="Account" asp-action="ForgotPassword">Forgot Password</a>
+        </div>
+    </article>
+</section>

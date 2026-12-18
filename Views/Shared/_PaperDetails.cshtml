@@ -1,0 +1,81 @@
+@model PaperDetailsViewModel
+@{
+    var paper = Model.Paper;
+}
+<section class="v2-paper-details">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Capstone Repository</span>
+            <h1>@paper.Title</h1>
+            <p>@paper.Authors &middot; @paper.Year</p>
+        </div>
+        <div class="v2-action-row">
+            <a class="v2-secondary-action" asp-controller="@Model.BackController" asp-action="@Model.BackAction">Back to Repository</a>
+        </div>
+    </header>
+
+    <article class="v2-panel v2-detail-card">
+        <header class="v2-detail-head">
+            <div>
+                <h2>@paper.Title</h2>
+                <p>@paper.Authors</p>
+            </div>
+            <div class="v2-proposal-statuses">
+                <span class="v2-year-pill">@paper.Year</span>
+            </div>
+        </header>
+
+        <dl class="v2-detail-list">
+            <div>
+                <dt>Title</dt>
+                <dd>@paper.Title</dd>
+            </div>
+            <div>
+                <dt>Authors</dt>
+                <dd>@paper.Authors</dd>
+            </div>
+            <div>
+                <dt>Publication year</dt>
+                <dd>@paper.Year</dd>
+            </div>
+            <div>
+                <dt>Abstract</dt>
+                <dd>@(string.IsNullOrWhiteSpace(paper.Abstract) ? "No abstract provided." : paper.Abstract)</dd>
+            </div>
+            <div>
+                <dt>PDF</dt>
+                <dd>
+                    @if (Model.CanOpenPdf)
+                    {
+                        <span>PDF available for viewing and download.</span>
+                    }
+                    else if (!Model.HasStoredFile)
+                    {
+                        <span>No document attached.</span>
+                    }
+                    else
+                    {
+                        <span>The PDF for this paper is missing or unavailable.</span>
+                    }
+                </dd>
+            </div>
+        </dl>
+
+        @if (Model.CanOpenPdf)
+        {
+            <div class="v2-action-row">
+                <a class="v2-primary-action" asp-controller="Document" asp-action="@Model.ViewPdfAction" asp-route-id="@paper.Id"
+                   target="_blank" rel="noopener">View PDF</a>
+                <a class="v2-secondary-action" asp-controller="Document" asp-action="@Model.DownloadPdfAction" asp-route-id="@paper.Id">Download PDF</a>
+            </div>
+        }
+        else
+        {
+            <div class="v2-detail-notice is-warning" role="status">
+                @(Model.HasStoredFile
+                    ? "The PDF for this paper is missing or unavailable. Try again later."
+                    : "This record does not have a PDF file to view or download.")
+            </div>
+        }
+    </article>
+</section>
